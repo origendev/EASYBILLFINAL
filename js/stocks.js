@@ -49,7 +49,7 @@ const Stocks = {
     const outOfStockCount = products.filter(product => this.getStock(product) <= 0).length;
     const expiredProducts = products.filter(isExpired);
     const expiringSoonProducts = products.filter(isExpiringSoon);
-    const content = document.getElementById('page-content');
+    const content = this._target || document.getElementById('page-content');
 
     content.innerHTML = `
       <div class="animate-fade-in">
@@ -143,11 +143,12 @@ const Stocks = {
           </select>
         </div>
 
+        <div data-results>
         ${matchingProducts.length ? `
           <div class="table-wrapper">
             <table class="data-table">
               <thead>
-                <tr><th>Product</th><th>SKU / HSN</th><th>Available</th><th>Alert At</th><th>Manufactured</th><th>Expires</th><th>Status</th><th>Actions</th></tr>
+                <tr><th>Product</th><th>Supplier</th><th>SKU / HSN</th><th>Available</th><th>Alert At</th><th>Manufactured</th><th>Expires</th><th>Status</th><th>Actions</th></tr>
               </thead>
               <tbody>
                 ${matchingProducts.map(product => {
@@ -163,6 +164,7 @@ const Stocks = {
                   return `
                     <tr>
                       <td><strong style="color: var(--text-primary);">${Utils.escapeHtml(product.name)}</strong></td>
+                      <td>${Operations.supplierCell(product.id)}</td>
                       <td><code style="font-size: 12px; color: var(--text-muted);">${Utils.escapeHtml(product.hsn || '-')}</code></td>
                       <td><strong style="color: var(--text-primary);">${this.formatQuantity(stock)}</strong> ${Utils.escapeHtml(product.unit || 'Pcs')}</td>
                       <td>${this.formatQuantity(threshold)} ${Utils.escapeHtml(product.unit || 'Pcs')}</td>
@@ -184,6 +186,7 @@ const Stocks = {
             </div>
           </div>
         `}
+        </div>
       </div>
     `;
 
@@ -206,11 +209,11 @@ const Stocks = {
 
   onSearch(value) {
     this.searchQuery = value;
-    this.render();
+    Utils.refreshResults(this);
   },
 
   onFilter(value) {
     this.filter = value;
-    this.render();
+    Utils.refreshResults(this);
   }
 };

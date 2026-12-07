@@ -26,13 +26,9 @@ create table if not exists public.business_members (
   business_id uuid not null references public.businesses (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
   role text not null check (role in ('owner', 'manager', 'cashier')),
-  is_active boolean not null default true,
   created_at timestamptz not null default now(),
   unique (business_id, user_id)
 );
-
-alter table public.business_members
-  add column if not exists is_active boolean not null default true;
 
 create table if not exists public.customers (
   id uuid primary key default gen_random_uuid(),

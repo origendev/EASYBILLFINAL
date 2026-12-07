@@ -13,16 +13,16 @@ The browser UI can also be served by a local static server, but cloud features r
 ## Database setup
 
 - For a brand-new Supabase project, review and apply `supabase/setup.sql`.
-- If sign-in reports that `products.manufacturing_date` does not exist, apply `supabase/migrations/20261016_product_date_columns.sql` in the Supabase SQL Editor, then retry. It adds the missing product date columns without changing existing records.
 - For an existing project that already has the baseline schema, back up and test first, then apply `supabase/migrations/20261016_stage1_10_additive.sql`.
+- If the project already applied the 20261016 migration, also apply `supabase/migrations/20261019_supplier_company_name.sql` to enable supplier company names.
 - The app does not auto-run migrations. Do not call `clear_business_data` during setup. To enable staff invitations, deploy `supabase/functions/invite-staff/index.ts` with the Supabase CLI and configure `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `ALLOWED_ORIGINS` as **Edge Function secrets** (never in the app or ZIP).
 
 ## New Operations & Loyalty workspace
 
 - **Suppliers:** create supplier records.
 - **Purchases:** receive stock. Cloud mode uses an atomic database RPC after migration; local mode changes local stock only.
-- **Returns:** record a return request with quantity, reason, disposition and refund method. This does not send a UPI/card refund and does not automatically restore stock.
-- **Cashier shifts:** open a shift with opening cash and close with actual cash; investigate over/short differences.
+- **Returns:** record a return request with quantity, reason, disposition and refund method. This does not send a UPI/card refund. Owners, managers and employees can press **Confirm refund** in Return History once the refund has actually been paid; stock (for resalable items), loyalty points, refund statistics and the activity log are then updated once, on the server, and the approver and time are recorded. Cloud businesses must apply `20261118_03_employee_return_confirmation.sql` for employees to confirm.
+- **Cashier shifts:** payment totals for completed sales are calculated automatically when the shift closes. The cashier only enters the actual cash counted in the drawer; investigate over/short differences. Shift history presents each shift in a compact summary card. Cloud businesses must apply `20261021_cashier_shift_payment_totals.sql` followed by `20261022_auto_shift_payment_totals.sql`.
 - **Loyalty:** configure earn rate, point value and minimum redemption; points are earned on paid customer sales and can be redeemed for store credit at POS. Returns reverse points proportionally after manager approval. Review rules and test with a disposable business before production.
 - **Import / Export:** validate CSV products before committing; export products, a sales summary, a template or a local JSON backup. CSV `.xlsx` support is not included.
 - **Staff access:** owner/manager invites staff through the deployed Edge Function. Owners can invite managers or cashiers; managers can invite cashiers only. Existing memberships can be deactivated/reactivated within role permissions.

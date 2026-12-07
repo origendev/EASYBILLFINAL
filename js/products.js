@@ -6,10 +6,11 @@ const Products = {
   searchQuery: '',
   pendingImage: '',
   imageRequest: 0,
+  purchaseMode: false,
 
   render() {
     const products = this.getFilteredProducts();
-    const content = document.getElementById('page-content');
+    const content = this._target || document.getElementById('page-content');
 
     content.innerHTML = `
       <div class="animate-fade-in">
@@ -25,6 +26,7 @@ const Products = {
           </button>
         </div>
 
+        <div data-results>
         <!-- Products Table -->
         ${products.length > 0 ? `
           <div class="table-wrapper">
@@ -33,6 +35,7 @@ const Products = {
                 <tr>
                   <th>Product / Service</th>
                   <th>HSN/SAC</th>
+                  <th>Supplier</th>
                   <th>Selling Price</th>
                   <th>Cost Price</th>
                   <th>GST %</th>
@@ -50,6 +53,7 @@ const Products = {
                       ${p.description ? `<br><small style="color: var(--text-muted);">${Utils.escapeHtml(p.description)}</small>` : ''}
                     </td>
                     <td><code style="font-size: 12px; color: var(--text-muted);">${Utils.escapeHtml(p.hsn || '-')}</code></td>
+                    <td>${Operations.supplierCell(p.id)}</td>
                     <td><strong style="color: var(--text-primary);">${Utils.formatCurrency(p.price)}</strong></td>
                     <td><strong style="color: var(--text-muted);">${p.costPrice ? Utils.formatCurrency(p.costPrice) : '-'}</strong></td>
                     <td><span class="badge badge-info">${p.gstRate || 0}%</span></td>
@@ -84,6 +88,7 @@ const Products = {
             </div>
           </div>
         `}
+        </div>
       </div>
     `;
 
@@ -105,8 +110,8 @@ const Products = {
 
   onSearch: Utils.debounce(function (val) {
     Products.searchQuery = val;
-    Products.render();
-  }, 250),
+    Utils.refreshResults(Products);
+  }, 150),
 
   openModal(id = null) {
     const product = id ? Storage.getById('products', id) : null;
@@ -236,6 +241,12 @@ const Products = {
 
   closeModal() {
     document.getElementById('modal-overlay').classList.remove('active');
+    this.purchaseMode = false;
+  },
+
+  openForPurchase() {
+    this.purchaseMode = true;
+    this.openModal();
   },
 
   async previewImage(input) {
@@ -323,7 +334,8 @@ const Products = {
 
     const productId = id || Utils.generateId();
     const existingProduct = id ? Storage.getById('products', id) : null;
-    data.trackStock = Boolean(existingProduct?.trackStock || data.stock > 0);
+    const addedFromPurchase = this.purchaseMode;
+    data.trackStock = Boolean(addedFromPurchase || existingProduct?.trackStock || data.stock > 0);
     data.image = this.pendingImage;
 
     if (!data.name) {
@@ -364,9 +376,15 @@ const Products = {
 
     Utils.toast(`Product ${id ? 'updated' : 'added'} successfully`, 'success');
 
-    this.closeModal();
+        this.closeModal();
+    if (addedFromPurchase && App.currentView === 'operations') {
+      Operations.addPurchaseProductLine(savedProduct);
+      return;
+    }
     if (App.currentView === 'stocks') {
       Stocks.render();
+    } else if (App.currentView === 'dashboard') {
+      Dashboard.render();
     } else {
       this.render();
     }

@@ -1,6 +1,6 @@
 {
   "name": "easybill-desktop",
-  "version": "1.0.3",
+  "version": "1.0.2",
   "description": "EasyBill billing and point-of-sale desktop application",
   "author": "EasyBill",
   "main": "electron/main.cjs",
@@ -9,13 +9,20 @@
     "start": "electron .",
     "dist:win": "electron-builder --win nsis",
     "test": "node --test tests/*.test.cjs",
-    "check": "node --check electron/main.cjs && node --check js/app.js && node --check js/cloud.js && node --check js/storage.js && node --check js/pos.js && node --check js/domain.js && node --check js/operations.js && node --check js/reports.js && node --check js/customers.js && node --check js/products.js && node --check js/stocks.js && node --check js/settings.js && node --check js/barcode-generator.js && node --check js/export.js && node --check js/dashboard.js && node --check js/utils.js && node --check js/icons.js"
+    "check": "node --check electron/main.cjs && node --check js/app.js && node --check js/cloud.js && node --check js/subscription.js && node --check js/subscription-domain.js && node --check js/super-admin.js && node --check js/notifications.js && node --check js/storage.js && node --check js/pos.js && node --check js/domain.js && node --check js/operations.js && node --check js/reports.js && node --check js/customers.js && node --check js/products.js && node --check js/stocks.js && node --check js/settings.js && node --check js/barcode-generator.js && node --check js/export.js && node --check js/dashboard.js && node --check js/utils.js && node --check js/icons.js && node --check js/assistant.js && node --check js/mobile-fit.js && node --check scripts/sync-www.cjs",
+    "sync:www": "node scripts/sync-www.cjs",
+    "sync:android": "node scripts/sync-www.cjs && npx cap sync android"
   },
   "devDependencies": {
     "electron": "^38.0.0",
-    "electron-builder": "^26.0.12"
+    "electron-builder": "^26.0.12",
+    "supabase": "^3.0.0"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.0",
+    "@capacitor/cli": "^8.6.0",
+    "@capacitor/core": "^8.6.0",
+    "chart.js": "^4.5.1",
     "electron-updater": "^6.8.9"
   },
   "build": {
@@ -27,6 +34,7 @@
     "files": [
       "electron/**/*",
       "index.html",
+      "super-admin.html",
       "css/**/*",
       "js/**/*",
       "!js/**/.*"

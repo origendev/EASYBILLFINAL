@@ -1,0 +1,212 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="EasyBILL Super Admin subscription management">
+
+  <title>EasyBILL — Super Admin</title>
+
+  <link rel="icon" href="css/easybill-logo.png">
+  <link rel="stylesheet" href="css/styles.css?v=16">
+  <link rel="stylesheet" href="css/super-admin.css?v=4">
+
+  <script src="js/vendor/lucide.min.js"></script>
+  <script src="js/vendor/supabase.js"></script>
+  <script src="js/vendor/chart.umd.js"></script>
+</head>
+
+<body class="admin-body">
+
+  <!-- Admin Login -->
+  <div class="admin-auth" id="admin-auth">
+    <form class="admin-auth-card" id="admin-login-form">
+
+      <img src="css/easybill-logo.png" alt="EasyBILL">
+
+      <p class="eyebrow">SECURE ADMIN ACCESS</p>
+      <h1>Super Admin</h1>
+
+      <p class="text-muted">
+        Sign in with an authorized EasyBILL administrator account.
+      </p>
+
+      <label>
+        Email
+        <input name="email" type="email"
+          autocomplete="username" required>
+      </label>
+
+      <label>
+        Password
+        <input name="password" type="password"
+          autocomplete="current-password" required>
+      </label>
+
+      <p class="admin-message" id="admin-login-message"
+        role="status"></p>
+
+      <button class="btn btn-primary" type="submit">
+        Sign in securely
+      </button>
+
+      <a href="index.html">← Return to EasyBILL</a>
+
+    </form>
+  </div>
+
+  <!-- Admin Dashboard -->
+  <div class="admin-shell" id="admin-shell" hidden>
+
+    <!-- Sidebar -->
+    <aside class="admin-sidebar" id="admin-sidebar">
+
+      <a class="admin-brand" href="#overview">
+        <img src="css/easybill-logo.png" alt="">
+
+        <span>
+          Easy<span>Bill</span>
+          <small>SUPER ADMIN</small>
+        </span>
+      </a>
+
+      <nav aria-label="Super Admin navigation">
+
+        <button data-page="overview" class="active">
+          <i data-lucide="layout-dashboard"></i>
+          Overview
+        </button>
+
+        <button data-page="reports">
+          <i data-lucide="bar-chart-3"></i>
+          Reports &amp; Analytics
+        </button>
+
+        <button data-page="businesses">
+          <i data-lucide="building-2"></i>
+          Businesses
+        </button>
+
+        <button data-page="subscriptions">
+          <i data-lucide="calendar-check"></i>
+          Subscriptions
+        </button>
+
+        <button data-page="plans">
+          <i data-lucide="badge-dollar-sign"></i>
+          Plans
+        </button>
+
+        <button data-page="payments">
+          <i data-lucide="credit-card"></i>
+          Payments
+        </button>
+
+        <button data-page="users">
+          <i data-lucide="users"></i>
+          Users
+        </button>
+
+        <button data-page="admins">
+          <i data-lucide="shield"></i>
+          Super Admins
+        </button>
+
+        <!-- NEW: Notifications -->
+        <button data-page="notifications">
+          <i data-lucide="bell"></i>
+          Notifications
+        </button>
+
+        <button data-page="activity">
+          <i data-lucide="history"></i>
+          Audit history
+        </button>
+
+        <button data-page="settings">
+          <i data-lucide="settings"></i>
+          Settings
+        </button>
+
+      </nav>
+
+      <!-- Sidebar Footer -->
+      <div class="admin-sidebar-foot">
+        <span id="admin-email"></span>
+
+        <button id="admin-signout" class="btn btn-secondary">
+          Sign out
+        </button>
+      </div>
+
+    </aside>
+
+    <!-- Main Content -->
+    <main class="admin-main">
+
+      <header class="admin-header">
+
+        <button id="admin-menu" class="btn btn-secondary"
+          aria-label="Open navigation">
+          <i data-lucide="menu"></i>
+        </button>
+
+        <div>
+          <h1 id="admin-title">Overview</h1>
+          <p id="admin-subtitle">
+            Businesses, subscriptions and revenue at a glance
+          </p>
+        </div>
+
+        <button class="btn btn-secondary" id="admin-refresh">
+          <i data-lucide="refresh-cw"></i>
+          <span>Refresh</span>
+        </button>
+
+      </header>
+
+      <section id="admin-page"
+        class="admin-page"
+        aria-live="polite">
+      </section>
+
+    </main>
+
+  </div>
+
+  <!-- Admin Modal -->
+  <div class="admin-modal" id="admin-modal" hidden>
+
+    <div class="admin-modal-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="admin-modal-title">
+
+      <button class="modal-close"
+        id="admin-modal-close"
+        aria-label="Close">×</button>
+
+      <h2 id="admin-modal-title"></h2>
+
+      <div id="admin-modal-body"></div>
+
+    </div>
+
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="toast-container"
+    id="toast-container"
+    role="status"
+    aria-live="polite">
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/supabase-config.js"></script>
+  <script src="js/subscription-domain.js"></script>
+  <script src="js/super-admin-reports.js?v=1"></script>
+  <script src="js/super-admin.js?v=5"></script>
+
+</body>
+</html>

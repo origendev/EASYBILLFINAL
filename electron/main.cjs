@@ -50,7 +50,7 @@ function startAppServer() {
       // Serve only runtime assets. Never expose package files, SQL, Git metadata,
       // backups, environment files, or documentation through the local HTTP server.
       const topLevel = relativePath.split(/[\\/]/)[0];
-      const isAllowed = relativePath === 'index.html' ||
+      const isAllowed = ['index.html', 'super-admin.html'].includes(relativePath) ||
         ['css', 'js', 'download'].includes(topLevel);
       if (!isAllowed || relativePath.split(/[\\/]/).some(part => !part || part.startsWith('.'))) {
         response.writeHead(404, { 'X-Content-Type-Options': 'nosniff' }).end('Not found');
@@ -101,7 +101,7 @@ async function createWindow() {
     minWidth: 1024,
     minHeight: 680,
     show: false,
-    backgroundColor: '#f5f7f1',
+    backgroundColor: '#EDF2E6',
     icon: path.join(APP_ROOT, 'css', 'easybill-logo.ico'),
     autoHideMenuBar: true,
 

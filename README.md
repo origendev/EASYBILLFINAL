@@ -20,8 +20,11 @@ The desktop shell serves the app at `http://127.0.0.1:5501` so Supabase authenti
 - Configure the project URL and **publishable** key in `js/supabase-config.js`. That key is designed for client use; never put a service-role key or database password in HTML, renderer JavaScript, the ZIP, or Git.
 - For a brand-new Supabase project, review and apply `supabase/setup.sql`.
 - For an existing database already using the baseline schema, take and verify a backup, compare the live schema, test on a separate project, then apply `supabase/migrations/20261016_stage1_10_additive.sql`.
+- If that database already applied the 20261016 migration, also apply `supabase/migrations/20261019_supplier_company_name.sql` to enable supplier company names.
 - The migration is not automatically applied by the app. The split-payment, purchase receiving, return approval, shift-close, cost-price permissions, loyalty, bulk import, and active-membership features require it. Deploy `supabase/functions/invite-staff/index.ts` as a Supabase Edge Function and configure its secrets server-side to enable staff invitations.
 - Never run `public.clear_business_data(uuid)` as part of an upgrade. See `docs/DATABASE_MIGRATIONS.md`.
+
+- For shared, per-day POS bill numbering (and the **Reset Bill Number** button), also apply `supabase/migrations/20261101_pos_bill_numbering.sql`, then `supabase/migrations/20261102_pos_bill_reset_all_roles.sql` (lets Owner, Manager and Cashier reset; without it only the Owner can). Both are additive; review them and test on a separate project first.
 
 ## Operations & Loyalty workspace
 
@@ -46,6 +49,12 @@ In Supabase Dashboard, add these to **Authentication → URL Configuration → R
 - `http://127.0.0.1:5501/**` for the desktop app
 - `http://localhost:5500/**` for local browser development
 - Your deployed website origin and callback paths when the public site is hosted
+
+## Subscription management and Super Admin
+
+The subscription system is implemented in `docs/SUBSCRIPTION_SYSTEM.md`. It adds a separate browser Super Admin page at `super-admin.html`, owner subscription and notification screens, a Supabase database migration, and Edge Functions for Razorpay verification, Super Admin invitations, and scheduled reminders. It uses the same Supabase project and the Capacitor `www/` client.
+
+Before deploying the updated app, review and apply `supabase/migrations/20261116_subscription_management.sql` after the `20261016_stage1_10_additive.sql` migration. Configure Razorpay and Brevo secrets in Supabase Edge Functions, bootstrap the first Super Admin from an existing Supabase Auth user, create plans, and prepare legacy company entitlements. Do not apply the migration to production without a tested backup and RLS review.
 
 ## Status and limitations
 

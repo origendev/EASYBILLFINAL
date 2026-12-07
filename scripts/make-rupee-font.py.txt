@@ -1,0 +1,23 @@
+import base64, io
+from fontTools import subset
+from fontTools.ttLib import TTFont
+src='/usr/share/fonts/opentype/inter/Inter-%s.otf'
+weights={300:'Light',400:'Regular',500:'Medium',600:'SemiBold',700:'Bold',800:'ExtraBold'}
+faces=[]
+for w,n in weights.items():
+    opts=subset.Options(); opts.flavor='woff'; opts.layout_features=[]; opts.name_IDs=[]; opts.notdef_outline=False; opts.hinting=False; opts.drop_tables+=['DSIG']
+    f=TTFont(src%n); s=subset.Subsetter(opts); s.populate(unicodes=[0x20B9]); s.subset(f)
+    b=io.BytesIO(); f.flavor='woff'; f.save(b); data=b.getvalue()
+    faces.append((w,base64.b64encode(data).decode(),len(data)))
+    print(w,len(data), f['hmtx']['rupee'] if 'rupee' in f['hmtx'].metrics else f['hmtx'].metrics)
+css=["/* ---- Indian Rupee sign (U+20B9) ----",
+"   Outfit/Inter are loaded from Google Fonts and are unavailable offline, and some Android WebView builds",
+"   substitute a mismatched fallback glyph for U+20B9 (distorted / overlapping next to the digits).",
+"   These @font-face rules add ONE glyph (the ₹ sign, Inter outlines, SIL OFL 1.1) to the 'Inter' and 'Outfit' families",
+"   at every weight the app uses. unicode-range U+20B9 means no other character is affected; the glyph is real text",
+"   (selectable, copyable) and is embedded as a ~1 KB data URI so it also works offline in Capacitor/Electron. */"]
+for fam in ('Inter','Outfit'):
+    for w,b64,_ in faces:
+        css.append(f"@font-face {{ font-family: '{fam}'; font-style: normal; font-weight: {w}; font-display: swap; unicode-range: U+20B9; src: url(data:font/woff;base64,{b64}) format('woff'); }}")
+open('/tmp/claude-0/-home-claude/4f80a6ad-ded9-5743-861d-4225dffca78d/scratchpad/rupee.css','w').write('\n'.join(css)+'\n')
+print(sum(len(c) for c in css))

@@ -24,6 +24,10 @@ const Storage = {
   writeLocal(key, value) {
     try {
       localStorage.setItem(this.PREFIX + key, JSON.stringify(value));
+      // Let interested screens (e.g. the Returns invoice list) know the invoice list changed.
+      if (key === 'invoices' && typeof window !== 'undefined' && typeof CustomEvent === 'function' && typeof window.dispatchEvent === 'function') {
+        try { window.dispatchEvent(new CustomEvent('easybill:invoices-changed')); } catch (_) { /* never block a save */ }
+      }
       return true;
     } catch (e) {
       console.error('Storage set error:', e);

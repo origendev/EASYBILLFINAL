@@ -4,35 +4,40 @@
 
 const Dashboard = {
   render() {
-    const invoices = Storage.getAll('invoices');
+    const allInvoices = Storage.getAll('invoices');
+    const invoices = allInvoices.filter(invoice => ['paid', 'complete'].includes(String(invoice.status || '').toLowerCase()));
     const customers = Storage.getAll('customers');
     const products = Storage.getAll('products');
     const expenses = Storage.getAll('expenses');
+    const refundedReturns = Storage.getAll('returns').filter(row => String(row.status || '').toLowerCase() === 'refunded');
 
     // Filter today's sales
     const todayStr = new Date().toDateString();
-    const todayInvoices = invoices.filter(inv => new Date(inv.createdAt || inv.invoiceDate || Date.now()).toDateString() === todayStr);
-    const todayRevenue = todayInvoices.reduce((sum, inv) => sum + (parseFloat(inv.grandTotal) || 0), 0);
+    const todayInvoices = invoices.filter(inv => new Date(inv.invoiceDate || inv.createdAt || Date.now()).toDateString() === todayStr);
+    const todayReturns = refundedReturns.filter(row => Reports.getReturnDate(row) === Reports.formatLocalDate(new Date()));
+    const todaySales = Reports.getRevenueSummary(todayInvoices);
+    const todayRefundSummary = Reports.getRefundSummary(todayReturns, invoices);
+    const todayRevenue = todaySales.complete && todayRefundSummary.complete
+      ? todaySales.total - todayRefundSummary.netAmount
+      : null;
 
     // Calculate overall revenue & profits
-    const totalRevenue = invoices.reduce((sum, inv) => sum + (parseFloat(inv.grandTotal) || 0), 0);
+    const revenueSummary = Reports.getRevenueSummary(invoices);
+    const refundSummary = Reports.getRefundSummary(refundedReturns, invoices);
+    const totalRevenue = revenueSummary.complete && refundSummary.complete
+      ? revenueSummary.total - refundSummary.netAmount
+      : null;
     
     // COGS
-    let totalCogs = 0;
-    invoices.forEach(inv => {
-      if (Array.isArray(inv.items)) {
-        inv.items.forEach(item => {
-          const prod = products.find(p => p.id === item.productId);
-          const costPrice = prod && prod.costPrice !== undefined && prod.costPrice !== null && prod.costPrice !== ''
-            ? parseFloat(prod.costPrice)
-            : (parseFloat(item.rate) * 0.7);
-          totalCogs += costPrice * (parseFloat(item.quantity) || 1);
-        });
-      }
-    });
+    const cogsSummary = Reports.getCogsSummary(invoices, products, refundedReturns);
+    const totalCogs = cogsSummary.total;
+    const missingCostItems = cogsSummary.missingItems;
 
     const totalExpenses = expenses.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
-    const netProfit = totalRevenue - totalCogs - totalExpenses;
+    const cloudExpensesUnavailable = Boolean(Cloud.user);
+    const netProfit = missingCostItems || cloudExpensesUnavailable || totalRevenue === null
+      ? null
+      : totalRevenue - totalCogs - totalExpenses;
 
     const lowStockProducts = products.filter(product => {
       const stock = Number(product.stock) || 0;
@@ -58,8 +63,8 @@ const Dashboard = {
                   <i data-lucide="zap"></i>
                 </div>
               </div>
-              <div class="stat-card-value">${Utils.formatCurrency(todayRevenue)}</div>
-              <div class="stat-card-sub">${todayInvoices.length} orders today</div>
+              <div class="stat-card-value">${todayRevenue === null ? 'Unavailable' : Utils.formatCurrency(todayRevenue)}</div>
+              <div class="stat-card-sub">${todayInvoices.length} orders today${todayRevenue === null ? '; tax or refund details incomplete' : ''}</div>
             </div>
 
             <div class="stat-card stagger-item">
@@ -69,8 +74,8 @@ const Dashboard = {
                   <i data-lucide="indian-rupee"></i>
                 </div>
               </div>
-              <div class="stat-card-value">${Utils.formatCurrency(totalRevenue)}</div>
-              <div class="stat-card-sub">${invoices.length} total invoices</div>
+              <div class="stat-card-value">${totalRevenue === null ? 'Unavailable' : Utils.formatCurrency(totalRevenue)}</div>
+              <div class="stat-card-sub">${invoices.length} completed invoices${totalRevenue === null ? '; tax or refund details incomplete' : ''}</div>
             </div>
 
             <div class="stat-card stagger-item">
@@ -80,10 +85,10 @@ const Dashboard = {
                   <i data-lucide="trending-up"></i>
                 </div>
               </div>
-              <div class="stat-card-value" style="color: ${netProfit >= 0 ? 'var(--success)' : 'var(--danger)'};">
-                ${Utils.formatCurrency(netProfit)}
+              <div class="stat-card-value" style="color: ${netProfit === null ? 'var(--text-muted)' : netProfit >= 0 ? 'var(--success)' : 'var(--danger)'};">
+                ${netProfit === null ? 'Unavailable' : Utils.formatCurrency(netProfit)}
               </div>
-              <div class="stat-card-sub">Revenue minus COGS & Expenses</div>
+              <div class="stat-card-sub">${netProfit === null ? (cloudExpensesUnavailable ? 'Expenses are not synced to Supabase' : totalRevenue === null ? 'Invoice tax or refund details are incomplete' : `${missingCostItems} item cost(s) are not recorded`) : 'Sales less returns, COGS & expenses'}</div>
             </div>
 
             <div class="stat-card stagger-item">
@@ -114,10 +119,10 @@ const Dashboard = {
               <div style="background: var(--bg-primary); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border);">
                 <span style="font-size: 13px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 8px;">Profit Margin Summary</span>
                 <div style="font-size: 22px; font-weight: 800; color: var(--text-primary); margin-bottom: 12px;">
-                  ${totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : 0}% <small style="font-size: 13px; font-weight: 500; color: var(--text-muted);">Net Margin</small>
+                  ${netProfit === null ? 'Unavailable' : `${totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : 0}%`} <small style="font-size: 13px; font-weight: 500; color: var(--text-muted);">Net Margin</small>
                 </div>
                 <div style="height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; display: flex;">
-                  <div style="width: ${totalRevenue > 0 ? Math.max(0, Math.min(100, (netProfit / totalRevenue) * 100)) : 0}%; background: var(--success);"></div>
+                  <div style="width: ${netProfit !== null && totalRevenue > 0 ? Math.max(0, Math.min(100, (netProfit / totalRevenue) * 100)) : 0}%; background: var(--success);"></div>
                 </div>
               </div>
 
@@ -207,82 +212,18 @@ const Dashboard = {
             </div>
           </div>
         </div>
-
-        <!-- Right Side Panel (Quick Actions Moved Right) -->
-        <div class="dashboard-side-panel">
-          <div class="quick-actions-panel">
-            <div class="quick-actions-panel-title">
-              <span>Quick Actions</span>
-              <i data-lucide="sparkles" style="color: var(--accent);"></i>
-            </div>
-            <div class="quick-actions-vertical">
-              <div class="quick-action-row" onclick="App.navigate('pos')">
-                <div class="quick-action-row-icon">
-                  <i data-lucide="scan-line"></i>
-                </div>
-                <div class="quick-action-row-text">
-                  <strong>Point of Sale</strong>
-                  <span>Fast barcode & mobile billing</span>
-                </div>
-              </div>
-
-              <div class="quick-action-row" onclick="App.navigate('customers')">
-                <div class="quick-action-row-icon">
-                  <i data-lucide="user-plus"></i>
-                </div>
-                <div class="quick-action-row-text">
-                  <strong>Add Customer</strong>
-                  <span>Register customer mobile no.</span>
-                </div>
-              </div>
-
-              <div class="quick-action-row" onclick="App.navigate('products')">
-                <div class="quick-action-row-icon">
-                  <i data-lucide="package-plus"></i>
-                </div>
-                <div class="quick-action-row-text">
-                  <strong>Add Product</strong>
-                  <span>Set price, cost & barcode</span>
-                </div>
-              </div>
-
-              <div class="quick-action-row" onclick="App.navigate('reports')">
-                <div class="quick-action-row-icon">
-                  <i data-lucide="bar-chart-3"></i>
-                </div>
-                <div class="quick-action-row-text">
-                  <strong>Net Profit & Reports</strong>
-                  <span>Analytics & expense tracker</span>
-                </div>
-              </div>
-
-              <div class="quick-action-row" onclick="App.navigate('settings')">
-                <div class="quick-action-row-icon">
-                  <i data-lucide="settings"></i>
-                </div>
-                <div class="quick-action-row-text">
-                  <strong>Settings & Backup</strong>
-                  <span>Store profile & data export</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Quick Tip Card -->
-          <div class="card" style="padding: 16px; background: linear-gradient(135deg, rgba(89, 107, 34, 0.07), rgba(130, 146, 62, 0.03)); border-color: rgba(89, 107, 34, 0.18);">
-            <div style="display: flex; gap: 12px; align-items: flex-start;">
-              <i data-lucide="lightbulb" style="color: var(--accent); flex-shrink: 0; margin-top: 2px;"></i>
-              <div>
-                <strong style="font-size: 13px; color: var(--text-primary); display: block;">POS Keyboard Pro Tip</strong>
-                <span style="font-size: 12px; color: var(--text-secondary);">
-                  Press <kbd>F2</kbd> in POS to quickly search customer mobile no. Press <kbd>F4</kbd> to complete sale!
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
-    `;
+        `;
+
+    // Employees now see the same stat cards and Business Overview as the Owner.
+    // Cost-dependent profit figures are shown as "Unavailable" for them (see Reports.getCogsSummary).
+
+        if (Cloud.user && Cloud.role === 'cashier') {
+      content.querySelectorAll('.quick-action-row').forEach(row => {
+        const label = row.querySelector('strong')?.textContent || '';
+        if (label.includes('Settings & Backup')) row.remove(); // admin-only shortcut; Settings stays hidden for Employees
+      });
+    }
 
     Icons.renderAll();
   }

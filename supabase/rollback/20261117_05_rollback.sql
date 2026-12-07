@@ -1,0 +1,10 @@
+drop function if exists public.admin_set_super_admin_active(uuid, boolean, text);
+drop function if exists public.admin_grant_super_admin(uuid, text);
+drop function if exists public.admin_set_enforcement(uuid, boolean, text);
+drop function if exists public.admin_set_access(uuid, text, text);
+drop function if exists public.admin_set_subscription_active(uuid, boolean, text);
+drop function if exists public.admin_extend_subscription(uuid, timestamptz, text);
+drop function if exists public.admin_assign_subscription(uuid, uuid, timestamptz, timestamptz, text, numeric, text, text, text);
+drop function if exists public.admin_save_plan(uuid, text, text, text, integer, numeric, text, jsonb, boolean, boolean, text);
+drop function if exists public._admin_guard(text);
+notify pgrst, 'reload schema';

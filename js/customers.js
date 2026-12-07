@@ -8,7 +8,7 @@ const Customers = {
 
   render() {
     const customers = this.getFilteredCustomers();
-    const content = document.getElementById('page-content');
+    const content = this._target || document.getElementById('page-content');
 
     content.innerHTML = `
       <div class="animate-fade-in">
@@ -24,6 +24,7 @@ const Customers = {
           </button>
         </div>
 
+        <div data-results>
         <!-- Customers Table -->
         ${customers.length > 0 ? `
           <div class="table-wrapper">
@@ -33,8 +34,7 @@ const Customers = {
                   <th>Mobile Number</th>
                   <th>Customer Name</th>
                   <th>Email</th>
-                  <th>GSTIN</th>
-                  <th>Added</th>
+                  <th>Added on</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -49,7 +49,6 @@ const Customers = {
                       ${c.address ? `<br><small style="color: var(--text-muted);">${Utils.escapeHtml(c.address)}</small>` : ''}
                     </td>
                     <td>${Utils.escapeHtml(c.email || '-')}</td>
-                    <td><code style="font-size: 12px; color: var(--text-muted);">${Utils.escapeHtml(c.gstin || '-')}</code></td>
                     <td>${Utils.formatDate(c.createdAt)}</td>
                     <td>
                       <div class="table-actions">
@@ -75,6 +74,7 @@ const Customers = {
             </div>
           </div>
         `}
+        </div>
       </div>
     `;
 
@@ -88,8 +88,7 @@ const Customers = {
       customers = customers.filter(c =>
         (c.phone && c.phone.includes(q)) ||
         (c.name && c.name.toLowerCase().includes(q)) ||
-        (c.email && c.email.toLowerCase().includes(q)) ||
-        (c.gstin && c.gstin.toLowerCase().includes(q))
+        (c.email && c.email.toLowerCase().includes(q))
       );
     }
     return customers.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
@@ -97,8 +96,8 @@ const Customers = {
 
   onSearch: Utils.debounce(function (val) {
     Customers.searchQuery = val;
-    Customers.render();
-  }, 250),
+    Utils.refreshResults(Customers);
+  }, 150),
 
   openModal(id = null, defaultPhone = '') {
     if (id && Cloud.user && !['owner','manager'].includes(Cloud.role)) { Utils.toast('Cashiers can add customers but cannot edit existing records.','error'); return; }
@@ -135,10 +134,9 @@ const Customers = {
                 <input type="email" class="form-control" name="email"
                   placeholder="e.g. customer@email.com" value="${isEdit ? Utils.escapeHtml(customer.email || '') : ''}">
               </div>
-              <div class="form-group">
+              <div class="form-group" style="visibility: hidden; pointer-events: none;">
                 <label class="form-label">GSTIN</label>
-                <input type="text" class="form-control" name="gstin"
-                  placeholder="e.g. 29ABCDE1234F1Z5" value="${isEdit ? Utils.escapeHtml(customer.gstin || '') : ''}">
+                <input type="text" class="form-control" name="gstin" value="">
               </div>
             </div>
             <div class="form-group">
@@ -172,7 +170,6 @@ const Customers = {
     const phone = form.phone.value.trim();
     const name = form.name.value.trim() || 'Customer';
     const email = form.email.value.trim();
-    const gstin = form.gstin.value.trim();
     const address = form.address.value.trim();
 
     if (!phone) {
@@ -187,7 +184,7 @@ const Customers = {
       return;
     }
 
-    const data = { name, phone, email, gstin, address };
+    const data = { name, phone, email, address };
 
     const button = document.querySelector('#modal-overlay .modal-footer .btn-primary');
     if (button) button.disabled = true;

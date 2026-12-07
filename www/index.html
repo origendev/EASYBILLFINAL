@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description"
+    content="EASYBILL — Simple, elegant POS billing software for small businesses.">
+  <title>EASYBILL — Billing Software</title>
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="css/easybill-logo.png">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css?v=17">
+  <link rel="stylesheet" href="css/assistant.css?v=2">
+  <link rel="stylesheet" href="css/subscription.css?v=4">
+
+  <!-- Libraries (bundled locally so the app works offline / without CDN access) -->
+  <script src="js/vendor/lucide.min.js"></script>
+  <script src="js/vendor/jspdf.umd.min.js"></script>
+  <script src="js/vendor/html2canvas.min.js"></script>
+  <script src="js/vendor/html-docx.js"></script>
+  <script src="js/vendor/supabase.js"></script>
+</head>
+
+<body>
+  <div class="app-container">
+    <!-- Mobile Menu Toggle -->
+    <button class="mobile-menu-toggle" id="mobile-menu-toggle">
+      <i data-lucide="menu"></i>
+    </button>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <img src="css/easybill-logo.png" alt="EasyBill logo">
+        </div>
+        <div class="sidebar-brand">
+          <h1>Easy<span class="brand-highlight">Bill</span></h1>
+          <span>Smart Billing & POS</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-title">Main</div>
+        <div class="nav-item active" data-view="dashboard" onclick="App.navigate('dashboard')">
+          <i data-lucide="layout-dashboard"></i>
+          <span>Dashboard</span>
+        </div>
+        <div class="nav-item" data-view="pos" onclick="App.navigate('pos')">
+          <i data-lucide="scan-line"></i>
+          <span>Point of Sale</span>
+        </div>
+        <div class="nav-item" data-view="reports" onclick="App.navigate('reports')">
+          <i data-lucide="bar-chart-3"></i>
+          <span>Sales Reports</span>
+        </div>
+
+        <div class="nav-section-title">Manage</div>
+        <div class="nav-item" data-view="customers" onclick="App.navigate('customers')">
+          <i data-lucide="users"></i>
+          <span>Customers</span>
+        </div>
+        <div class="nav-item" data-view="products" onclick="App.navigate('products')">
+          <i data-lucide="package"></i>
+          <span>Products & Services</span>
+        </div>
+        <div class="nav-item" data-view="stocks" onclick="App.navigate('stocks')">
+          <i data-lucide="boxes"></i>
+          <span>Stocks</span>
+        </div>
+        <div class="nav-item" data-view="barcode-generator" onclick="App.navigate('barcode-generator')">
+          <i data-lucide="scan-barcode"></i>
+          <span>Barcode Generator</span>
+        </div>
+        <div class="nav-item" data-view="operations" onclick="App.navigate('operations')">
+          <i data-lucide="clipboard-list"></i>
+          <span>Operations &amp; Loyalty</span>
+        </div>
+        <div class="nav-item" data-view="subscription" onclick="App.navigate('subscription')" hidden>
+          <i data-lucide="badge-check"></i><span>Subscription</span>
+        </div>
+        <div class="nav-item" data-view="notifications" onclick="App.navigate('notifications')" hidden>
+          <i data-lucide="bell"></i><span>Notifications</span>
+          <span class="nav-badge" data-notification-badge hidden aria-label="Unread notifications">0</span>
+        </div>
+        <div class="nav-item" data-view="assistant" onclick="App.navigate('assistant')">
+          <i data-lucide="sparkles"></i>
+          <span>AI Assistant</span>
+        </div>
+
+        <div class="nav-item" data-view="settings" onclick="App.navigate('settings')">
+          <i data-lucide="settings"></i>
+          <span>Settings</span>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <p class="sidebar-footer-text" id="storage-mode-label">EASYBILL v1.0 — Local Storage</p>
+        <button class="sidebar-account-action" id="account-action" type="button" hidden></button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Page Header -->
+      <div class="page-header">
+        <div class="page-header-row">
+          <div>
+            <h2 class="page-title" id="page-title">Dashboard</h2>
+            <p class="page-subtitle" id="page-subtitle">Overview of your business</p>
+          </div>
+          
+<div class="header-actions">
+  <a class="btn btn-secondary super-admin-entry"
+     id="super-admin-entry"
+     href="super-admin.html"
+     hidden
+     title="Open Super Admin dashboard"
+     aria-label="Super Admin">
+    <i data-lucide="shield-check"></i>
+    <span>Super Admin</span>
+  </a>
+
+  <!-- Dynamic Cloud Status -->
+  <button class="header-status"
+          id="storage-status"
+          type="button"
+          onclick="App.showCommandCenter()"
+          title="Open command center">
+    <span class="status-dot"></span>
+    <span>Cloud data synced</span>
+  </button>
+
+  <!-- Point of Sale -->
+  <button class="btn btn-primary"
+          type="button"
+          onclick="App.navigate('pos')">
+    <i data-lucide="scan-line"></i>
+    Point of Sale
+  </button>
+
+  <!-- Notifications -->
+  <div class="notification-wrapper" id="notification-wrapper" hidden>
+    <button
+      class="notification-bell"
+      id="notification-bell"
+      type="button"
+      aria-label="Notifications"
+      aria-expanded="false"
+      aria-controls="notification-panel"
+      title="Notifications">
+      <i data-lucide="bell"></i>
+      <span class="notification-count" id="notification-count" hidden>0</span>
+    </button>
+
+    <section
+      class="notification-panel"
+      id="notification-panel"
+      aria-label="Notifications"
+      hidden>
+      <div class="notification-panel-header">
+        <div>
+          <h3>Notifications</h3>
+          <p id="notification-summary">You're all caught up</p>
+        </div>
+        <button class="notification-mark-all" id="mark-all-read" type="button">
+          Mark all as read
+        </button>
+      </div>
+
+      <div class="notification-list" id="notification-list">
+        <div class="notification-empty">
+          <i data-lucide="bell-ring"></i>
+          <strong>No notifications yet</strong>
+          <span>New business updates will appear here.</span>
+        </div>
+      </div>
+
+      <div class="notification-panel-footer">
+        <span>EasyBILL Notifications</span>
+        <button type="button" class="notification-view-all"
+          onclick="Notifications.close();App.navigate('notifications')">
+          View all
+        </button>
+      </div>
+    </section>
+  </div>
+</div>
+
+          </div>
+        </div>
+
+      <!-- Dynamic Page Content -->
+      <div class="page-content" id="page-content">
+        <!-- Content rendered by JavaScript modules -->
+      </div>
+    </main>
+  </div>
+
+  <div id="auth-screen" class="auth-screen" hidden></div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Modal Overlay (shared) -->
+  <div class="modal-overlay" id="modal-overlay"></div>
+
+  <!-- Command center -->
+  <div class="modal-overlay" id="command-center" role="dialog" aria-modal="true" aria-labelledby="command-center-title">
+    <div class="modal command-modal">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="command-center-title">Command center</h3>
+          <p class="modal-kicker">Jump to a workspace action</p>
+        </div>
+        <button class="modal-close" type="button" onclick="App.closeCommandCenter()" aria-label="Close command center">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body command-list">
+        <button class="command-item" type="button" onclick="App.command('pos')"><span class="command-icon"><i data-lucide="scan-line"></i></span><span><strong>Point of sale</strong><small>Scan products and checkout</small></span></button>
+        <button class="command-item" type="button" onclick="App.command('reports')"><span class="command-icon"><i data-lucide="bar-chart-3"></i></span><span><strong>Sales reports</strong><small>Review weekly, monthly, and yearly sales</small></span></button>
+        <button class="command-item" type="button" onclick="App.command('customers')"><span class="command-icon"><i data-lucide="users"></i></span><span><strong>Customers</strong><small>Manage customer database by mobile</small></span></button>
+        <button class="command-item" type="button" onclick="App.command('products')"><span class="command-icon"><i data-lucide="package"></i></span><span><strong>Products &amp; services</strong><small>Manage catalog &amp; cost prices</small></span></button>
+        <button class="command-item" type="button" onclick="App.command('stocks')"><span class="command-icon"><i data-lucide="boxes"></i></span><span><strong>Stocks</strong><small>Check inventory and low-stock items</small></span></button>
+        <button class="command-item" type="button" onclick="App.command('settings')"><span class="command-icon"><i data-lucide="settings"></i></span><span><strong>Settings &amp; backup</strong><small>Protect your local business data</small></span></button>
+      </div>
+      <div class="command-footer"><span>Works offline</span></div>
+    </div>
+  </div>
+
+  <!-- Confirm Dialog -->
+  <div class="modal-overlay confirm-dialog" id="confirm-dialog">
+    <div class="modal" style="max-width: 400px; text-align: center;">
+      <div class="modal-body" style="padding: 32px 28px;">
+        <div class="confirm-icon">
+          <i data-lucide="alert-triangle"></i>
+        </div>
+        <h3 class="confirm-title">Are you sure?</h3>
+        <p class="confirm-message" style="margin-top: 8px; color: var(--text-secondary);">This action cannot be undone.
+        </p>
+      </div>
+      <div class="modal-footer" style="justify-content: center;">
+        <button class="btn btn-secondary confirm-no">Cancel</button>
+        <button class="btn btn-danger confirm-yes">
+          <i data-lucide="trash-2"></i> Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JavaScript Modules (order matters) -->
+  <script src="js/supabase-config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/domain.js"></script>
+  <script src="js/icons.js?v=2"></script>
+  <script src="js/vendor/chart.umd.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/cloud.js?v=2"></script>
+  <script src="js/barcode-generator.js"></script>
+  <script src="js/invoice-themes.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/reports.js"></script>
+  <script src="js/customers.js"></script>
+  <script src="js/products.js?v=3"></script>
+  <script src="js/pos.js"></script>
+  <script src="js/stocks.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/operations.js?v=return-uuid-fix-2"></script>
+  <script src="js/subscription.js?v=4"></script>
+<script src="js/assistant.js?v=2"></script>
+<script src="js/notifications.js"></script>
+<script src="js/mobile-fit.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

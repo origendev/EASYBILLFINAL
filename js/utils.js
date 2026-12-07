@@ -52,6 +52,32 @@ const Utils = {
     return new Date().toISOString().split('T')[0];
   },
 
+  // Newest invoice first, independent of how the list happens to be stored.
+  // (Cloud loads arrive newest-first, but a just-saved sale used to be appended at the END.)
+  sortInvoicesNewestFirst(list) {
+    const time = invoice => { const t = Date.parse(invoice.createdAt || invoice.invoiceDate || ''); return Number.isFinite(t) ? t : 0; };
+    const number = invoice => { const m = /(\d+)\s*$/.exec(String(invoice.invoiceNumber || '')); return m ? Number(m[1]) : 0; };
+    return [...(list || [])].sort((a, b) => time(b) - time(a) || number(b) - number(a));
+  },
+
+  // Update ONLY the [data-results] region of the current page.
+  // The module renders into an off-screen container, then the new results markup
+  // is swapped into the live page. The toolbar, search input, stats and page
+  // wrapper are never touched, so there is no flash, no replayed fade-in
+  // animation and no focus/caret loss. Falls back to a full render if the page
+  // has no [data-results] region.
+  refreshResults(module) {
+    const live = document.querySelector('#page-content [data-results]');
+    if (!live) { module.render(); return; }
+    const scratch = document.createElement('div');
+    module._target = scratch;
+    try { module.render(); } finally { module._target = null; }
+    const fresh = scratch.querySelector('[data-results]');
+    if (!fresh) { module.render(); return; }
+    live.innerHTML = fresh.innerHTML;
+    if (typeof Icons !== 'undefined') Icons.renderAll();
+  },
+
   // Debounce function
   debounce(fn, delay = 300) {
     let timer;
@@ -100,7 +126,7 @@ const Utils = {
   },
 
   // Show confirm dialog
-  confirm(title, message) {
+  confirm(title, message, options = {}) {
     return new Promise((resolve) => {
       const overlay = document.getElementById('confirm-dialog');
       overlay.querySelector('.confirm-title').textContent = title;
@@ -109,8 +135,13 @@ const Utils = {
 
       const confirmBtn = overlay.querySelector('.confirm-yes');
       const cancelBtn = overlay.querySelector('.confirm-no');
+      // Optional wording for the confirm button (the default stays "Delete" for existing callers).
+      const labelNode = options.confirmLabel ? [...confirmBtn.childNodes].reverse().find(node => node.nodeType === 3) : null;
+      const originalLabel = labelNode ? labelNode.textContent : '';
+      if (labelNode) labelNode.textContent = ` ${options.confirmLabel}`;
 
       const cleanup = () => {
+        if (labelNode) labelNode.textContent = originalLabel;
         overlay.classList.remove('active');
         confirmBtn.removeEventListener('click', onConfirm);
         cancelBtn.removeEventListener('click', onCancel);

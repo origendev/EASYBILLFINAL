@@ -1,5 +1,5 @@
 /* ============================================
-   EASYBILL — Settings Module
+  EASYBILL — Settings Module
    ============================================ */
 
 const Settings = {
@@ -111,7 +111,7 @@ const Settings = {
             </button>
           </div>
         </form>
-
+    ${InvoiceThemes.settingsSection()}
         <!-- Data Management -->
         <div class="card" style="margin-bottom: 24px;">
           <div class="card-header">
@@ -143,6 +143,7 @@ const Settings = {
     `;
 
     Icons.renderAll();
+    InvoiceThemes.mountSettings();
   },
 
   async saveSettings(e) {

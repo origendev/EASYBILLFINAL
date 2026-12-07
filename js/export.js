@@ -1,149 +1,20 @@
 /* ============================================
-   EASYBILL — Export Module (PDF, Word, Print)
+  EASYBILL — Export Module (PDF, Word, Print)
+  Layouts/colours come from js/invoice-themes.js; page-aware PDF export.
    ============================================ */
 
 const ExportModule = {
-  // Generate the invoice HTML for preview / export
+  // Styles + layouts live in js/invoice-themes.js
+  ensureStyles() { InvoiceThemes.ensureStyles(); },
+
+  // Generate the invoice HTML for preview / export using the saved layout, colour and text preferences
   generateInvoiceHTML(invoice, customer, settings) {
-    const halfGst = (invoice.totalGst || 0) / 2;
-    const isSameState = true; // Default to same state (CGST + SGST)
-
-    return `
-      <div class="invoice-preview" id="invoice-printable">
-        <!-- Header -->
-        <div class="inv-header">
-          <div class="inv-logo-area">
-            ${settings.logo ? `<img src="${Utils.escapeHtml(Cloud.assetUrl(settings.logo))}" alt="Logo" style="max-height: 60px; max-width: 180px; margin-bottom: 8px;">` : ''}
-            <h2>${Utils.escapeHtml(settings.businessName || 'Your Business Name')}</h2>
-            <p>
-              ${settings.address ? Utils.escapeHtml(settings.address) + '<br>' : ''}
-              ${settings.phone ? 'Phone: ' + Utils.escapeHtml(settings.phone) + '<br>' : ''}
-              ${settings.email ? 'Email: ' + Utils.escapeHtml(settings.email) + '<br>' : ''}
-              ${settings.gstin ? 'GSTIN: ' + Utils.escapeHtml(settings.gstin) : ''}
-            </p>
-          </div>
-          <div class="inv-title-area">
-            <h1>INVOICE</h1>
-            <div class="inv-meta">
-              <p><strong>Invoice #:</strong> ${Utils.escapeHtml(invoice.invoiceNumber || '')}</p>
-              <p><strong>Date:</strong> ${Utils.formatDate(invoice.invoiceDate)}</p>
-              ${invoice.dueDate ? `<p><strong>Due Date:</strong> ${Utils.formatDate(invoice.dueDate)}</p>` : ''}
-            </div>
-          </div>
-        </div>
-
-        <!-- Bill To -->
-        <div class="inv-parties">
-          <div class="inv-party">
-            <h4>Bill To</h4>
-            ${customer ? `
-              <strong>${Utils.escapeHtml(customer.name)}</strong>
-              <p>
-                ${customer.address ? Utils.escapeHtml(customer.address) + '<br>' : ''}
-                ${customer.phone ? 'Phone: ' + Utils.escapeHtml(customer.phone) + '<br>' : ''}
-                ${customer.email ? 'Email: ' + Utils.escapeHtml(customer.email) + '<br>' : ''}
-                ${customer.gstin ? 'GSTIN: ' + Utils.escapeHtml(customer.gstin) : ''}
-              </p>
-            ` : `<strong>${Utils.escapeHtml(invoice.customerName || 'Walk-in Customer')}</strong><p style="color: #999;">${invoice.paymentMethod ? `Paid by ${Utils.escapeHtml(invoice.paymentMethod)}` : 'Walk-in sale'}</p>`}
-          </div>
-          <div class="inv-party">
-            <h4>Payment Info</h4>
-            <p>
-              <strong>Status:</strong> 
-              <span style="color: ${invoice.status === 'paid' ? '#596b22' : invoice.status === 'partial' ? '#f59e0b' : '#ef4444'};">
-                ${(invoice.status || 'unpaid').charAt(0).toUpperCase() + (invoice.status || 'unpaid').slice(1)}
-              </span>
-              ${invoice.dueDate ? `<br><strong>Due:</strong> ${Utils.formatDate(invoice.dueDate)}` : ''}
-            </p>
-          </div>
-        </div>
-
-        <!-- Items Table -->
-        <table class="inv-items-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Item Description</th>
-              <th>HSN/SAC</th>
-              <th>Qty</th>
-              <th>Rate</th>
-              <th>GST</th>
-              <th style="text-align: right;">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${(invoice.items || []).map((item, i) => `
-              <tr>
-                <td>${i + 1}</td>
-                <td><strong>${Utils.escapeHtml(item.name || '')}</strong></td>
-                <td>${Utils.escapeHtml(item.hsn || '-')}</td>
-                <td>${item.quantity || 0}</td>
-                <td>${Utils.formatCurrency(item.rate || 0)}</td>
-                <td>${item.gstRate || 0}%</td>
-                <td style="text-align: right;">${Utils.formatCurrency(item.amount || 0)}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-
-        <!-- Totals -->
-        <div class="inv-totals">
-          <div class="inv-totals-table">
-            <div class="inv-totals-row">
-              <span>Subtotal</span>
-              <span>${Utils.formatCurrency(invoice.subtotal || 0)}</span>
-            </div>
-            ${(invoice.totalDiscount || 0) > 0 ? `
-              <div class="inv-totals-row" style="color: #596b22;">
-                <span>Discount</span>
-                <span>-${Utils.formatCurrency(invoice.totalDiscount)}</span>
-              </div>
-            ` : ''}
-            ${isSameState ? `
-              <div class="inv-totals-row">
-                <span>CGST</span>
-                <span>${Utils.formatCurrency(halfGst)}</span>
-              </div>
-              <div class="inv-totals-row">
-                <span>SGST</span>
-                <span>${Utils.formatCurrency(halfGst)}</span>
-              </div>
-            ` : `
-              <div class="inv-totals-row">
-                <span>IGST</span>
-                <span>${Utils.formatCurrency(invoice.totalGst || 0)}</span>
-              </div>
-            `}
-            <div class="inv-totals-row total">
-              <span>Grand Total</span>
-              <span>${Utils.formatCurrency(invoice.grandTotal || 0)}</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Amount in Words -->
-        <p style="font-size: 13px; color: #555; margin-bottom: 24px;">
-          <strong>Amount in words:</strong> ${Utils.numberToWords(Math.round(invoice.grandTotal || 0))} Rupees Only
-        </p>
-
-        <!-- Notes & Terms -->
-        <div class="inv-footer">
-          ${invoice.notes ? `
-            <h4>Notes</h4>
-            <p>${Utils.escapeHtml(invoice.notes)}</p>
-          ` : ''}
-          ${invoice.terms ? `
-            <h4 style="margin-top: 12px;">Terms & Conditions</h4>
-            <p>${Utils.escapeHtml(invoice.terms)}</p>
-          ` : ''}
-          <p class="inv-thank-you">Thank you for your business!</p>
-        </div>
-      </div>
-    `;
+    return InvoiceThemes.buildInvoice(invoice, customer, settings || {}, InvoiceThemes.load().invoice);
   },
 
   // Show preview modal with export options
   showPreview(invoice, customer, settings) {
+    this.ensureStyles();
     const overlay = document.getElementById('modal-overlay');
     const html = this.generateInvoiceHTML(invoice, customer, settings);
 
@@ -155,13 +26,16 @@ const ExportModule = {
             <i data-lucide="x"></i>
           </button>
         </div>
-        <div class="modal-body" style="padding: 16px; background: #f5f5f5; max-height: 65vh; overflow-y: auto;">
-          ${html}
+        <div class="modal-body" style="padding: 16px; background: #EDF2E6; max-height: 65vh; overflow-y: auto;">
+          <div class="eb-sheet">${html}</div>
         </div>
         <div class="modal-footer" style="flex-wrap: wrap;">
           <button class="btn btn-secondary" onclick="ExportModule.closePreview()">Close</button>
           <button class="btn btn-primary" onclick="ExportModule.printInvoice()">
             <i data-lucide="printer"></i> Print Bill
+          </button>
+          <button class="btn btn-secondary" onclick="ExportModule.printThermalBill()">
+            <i data-lucide="receipt"></i> Print Thermal Bill
           </button>
           <button class="btn btn-secondary" onclick="ExportModule.exportToWord()">
             <i data-lucide="file-text"></i> Word (.docx)
@@ -186,55 +60,105 @@ const ExportModule = {
     document.getElementById('modal-overlay').classList.remove('active');
   },
 
-  // Export to PDF using html2canvas + jsPDF
+  // Export to PDF using html2canvas + jsPDF.
+  // Pages are cut only between table rows / sections, and the table header repeats on continuation pages.
   async exportToPDF() {
-    const element = document.getElementById('invoice-printable');
-    if (!element) {
+    const source = document.getElementById('invoice-printable');
+    if (!source) {
       Utils.toast('No invoice to export', 'error');
       return;
     }
 
     Utils.toast('Generating PDF...', 'info', 2000);
+    let stage = null;
 
     try {
       if (!window.html2canvas || !window.jspdf?.jsPDF) {
         throw new Error('PDF libraries are unavailable');
       }
+      this.ensureStyles();
+
+      // Render an off-screen copy at the exact A4 content width so the PDF never depends on the modal size
+      stage = document.createElement('div');
+      const W = Number(source.dataset.width) || 718;
+      const landscape = source.dataset.orient === 'l';
+      stage.style.cssText = `position:fixed;left:-20000px;top:0;width:${W}px;background:#fff;`;
+      const element = source.cloneNode(true);
+      element.removeAttribute('id');
+      stage.appendChild(element);
+      document.body.appendChild(stage);
+
+      // Wait for fonts and logo so measurements and the capture agree
+      try { if (document.fonts?.ready) await document.fonts.ready; } catch (e) { /* ignore */ }
+      await Promise.all(Array.from(element.querySelectorAll('img')).map(img =>
+        img.complete ? Promise.resolve() : new Promise(res => { img.onload = img.onerror = res; })));
+
+      const rootRect = element.getBoundingClientRect();
+      const rel = (el) => { const r = el.getBoundingClientRect(); return { top: r.top - rootRect.top, bottom: r.bottom - rootRect.top }; };
+      const cssHeight = element.scrollHeight;
+      const thead = element.querySelector('.eb-items thead');
+      const table = element.querySelector('.eb-items');
+      const headBox = thead ? rel(thead) : null;
+      const tableBox = table ? rel(table) : null;
+      const breaks = Array.from(element.querySelectorAll('.eb-keep')).map(el => rel(el).bottom).sort((a, b) => a - b);
 
       const canvas = await html2canvas(element, {
         scale: 2,
         useCORS: true,
         backgroundColor: '#ffffff',
-        logging: false
+        logging: false,
+        width: W,
+        windowWidth: W
       });
 
       const { jsPDF } = window.jspdf;
-      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pdf = new jsPDF(landscape ? 'l' : 'p', 'mm', 'a4');
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
       const margin = 10;
       const contentWidth = pageWidth - (margin * 2);
       const contentHeight = pageHeight - (margin * 2);
-      const renderedHeight = canvas.height * contentWidth / canvas.width;
-      const pixelsPerPage = Math.floor(canvas.height * contentHeight / renderedHeight);
-      let offset = 0;
-      let pageNumber = 0;
+      const scale = canvas.width / W;               // canvas px per CSS px
+      const pageCss = contentHeight * W / contentWidth; // CSS px that fit on one page
+      const headCss = headBox ? headBox.bottom - headBox.top : 0;
+      const mmPerCss = contentWidth / W;
 
-      while (offset < canvas.height) {
-        const sliceHeight = Math.min(pixelsPerPage, canvas.height - offset);
+      let start = 0;
+      let pageNumber = 0;
+      let guard = 0;
+
+      while (start < cssHeight - 0.5 && guard++ < 200) {
+        const repeatHeader = pageNumber > 0 && headBox && start >= headBox.bottom - 1 && start < tableBox.bottom - 1;
+        const capacity = pageCss - (repeatHeader ? headCss : 0);
+        let end;
+        if (cssHeight - start <= capacity + 0.5) {
+          end = cssHeight;
+        } else {
+          const limit = start + capacity;
+          end = 0;
+          for (const b of breaks) { if (b <= limit + 0.5 && b > start + 20) end = b; }
+          if (!end) end = limit; // a single block taller than a page: hard cut as a last resort
+        }
+
+        const sliceTop = Math.round(start * scale);
+        const sliceHeight = Math.max(1, Math.min(canvas.height - sliceTop, Math.round((end - start) * scale)));
+        const headPx = repeatHeader ? Math.round(headCss * scale) : 0;
+
         const pageCanvas = document.createElement('canvas');
         pageCanvas.width = canvas.width;
-        pageCanvas.height = sliceHeight;
-        const pageContext = pageCanvas.getContext('2d');
-        pageContext.fillStyle = '#ffffff';
-        pageContext.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
-        pageContext.drawImage(canvas, 0, offset, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
+        pageCanvas.height = sliceHeight + headPx;
+        const ctx = pageCanvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+        if (repeatHeader) {
+          ctx.drawImage(canvas, 0, Math.round(headBox.top * scale), canvas.width, headPx, 0, 0, canvas.width, headPx);
+        }
+        ctx.drawImage(canvas, 0, sliceTop, canvas.width, sliceHeight, 0, headPx, canvas.width, sliceHeight);
 
         if (pageNumber > 0) pdf.addPage();
-        const sliceHeightMm = sliceHeight * contentWidth / canvas.width;
-        pdf.addImage(pageCanvas.toDataURL('image/jpeg', 0.95), 'JPEG', margin, margin, contentWidth, sliceHeightMm);
+        pdf.addImage(pageCanvas.toDataURL('image/jpeg', 0.95), 'JPEG', margin, margin, contentWidth, pageCanvas.height / scale * mmPerCss);
         pageNumber += 1;
-        offset += sliceHeight;
+        start = end;
       }
 
       const fileName = `invoice-${this._currentInvoice?.invoiceNumber || 'export'}.pdf`;
@@ -243,6 +167,8 @@ const ExportModule = {
     } catch (err) {
       console.error('PDF export error:', err);
       Utils.toast('PDF could not be generated. Try Print > Save as PDF.', 'error');
+    } finally {
+      if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
     }
   },
 
@@ -264,8 +190,8 @@ const ExportModule = {
             body { font-family: 'Calibri', Arial, sans-serif; font-size: 12pt; color: #333; }
             table { border-collapse: collapse; width: 100%; }
             th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-            th { background-color: #596b22; color: white; }
-            h1, h2, h3, h4 { color: #596b22; }
+            th { background-color: #687C3E; color: white; }
+            h1, h2, h3, h4 { color: #687C3E; }
             .text-right { text-align: right; }
           </style>
         </head>
@@ -307,6 +233,7 @@ const ExportModule = {
     if (!element) return;
 
     const invoiceNumber = this._currentInvoice?.invoiceNumber || 'Bill';
+    const landscapePrint = element.dataset.orient === 'l';
     const printFrame = document.createElement('iframe');
     printFrame.setAttribute('aria-hidden', 'true');
     printFrame.style.position = 'fixed';
@@ -336,40 +263,14 @@ const ExportModule = {
         <title>Invoice - ${Utils.escapeHtml(invoiceNumber)}</title>
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
         <style>
+          @page { size: A4 ${landscapePrint ? 'landscape' : 'portrait'}; margin: 10mm; }
           * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { 
-            font-family: 'Inter', Arial, sans-serif; 
-            padding: 20px;
-            color: #1a1a1a;
-          }
-          .invoice-preview { max-width: 800px; margin: 0 auto; }
-          .inv-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; padding-bottom: 24px; border-bottom: 2px solid #596b22; }
-          .inv-logo-area h2 { font-family: 'Outfit', sans-serif; font-size: 28px; font-weight: 800; color: #596b22; margin-bottom: 4px; }
-          .inv-logo-area p { font-size: 13px; color: #666; line-height: 1.6; }
-          .inv-title-area { text-align: right; }
-          .inv-title-area h1 { font-family: 'Outfit', sans-serif; font-size: 36px; font-weight: 800; color: #596b22; letter-spacing: -1px; }
-          .inv-meta p { font-size: 13px; color: #666; }
-          .inv-meta strong { color: #333; }
-          .inv-parties { display: flex; gap: 40px; margin-bottom: 32px; }
-          .inv-party { flex: 1; }
-          .inv-party h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #596b22; font-weight: 600; margin-bottom: 8px; }
-          .inv-party p { font-size: 13px; color: #555; line-height: 1.6; }
-          .inv-party strong { font-size: 15px; color: #1a1a1a; display: block; margin-bottom: 2px; }
-          .inv-items-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-          .inv-items-table thead { background: #596b22; color: white; }
-          .inv-items-table th { padding: 12px 16px; text-align: left; font-size: 12px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; }
-          .inv-items-table th:last-child, .inv-items-table td:last-child { text-align: right; }
-          .inv-items-table td { padding: 12px 16px; font-size: 13px; color: #555; border-bottom: 1px solid #eee; }
-          .inv-totals { display: flex; justify-content: flex-end; margin-bottom: 32px; }
-          .inv-totals-table { width: 280px; }
-          .inv-totals-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; color: #555; }
-          .inv-totals-row.total { border-top: 2px solid #596b22; margin-top: 8px; padding-top: 12px; font-size: 18px; font-weight: 700; color: #1a1a1a; }
-          .inv-footer { border-top: 1px solid #eee; padding-top: 20px; }
-          .inv-footer h4 { font-size: 13px; font-weight: 600; color: #333; margin-bottom: 6px; }
-          .inv-footer p { font-size: 12px; color: #888; line-height: 1.6; }
-          .inv-thank-you { text-align: center; margin-top: 24px; font-size: 14px; font-weight: 600; color: #596b22; }
-          img { max-height: 60px; max-width: 180px; }
-          @media print { body { padding: 0; } }
+          body { background: #fff; }
+          ${InvoiceThemes.CSS}
+          .eb-invoice, .eb-invoice.lay-landscape { width: 100%; max-width: none; }
+          .eb-invoice .eb-items thead { display: table-header-group; }
+          .eb-invoice .eb-keep, .eb-invoice .eb-items tr { break-inside: avoid; page-break-inside: avoid; }
+          .eb-invoice .eb-bottom { break-inside: avoid; page-break-inside: avoid; }
         </style>
       </head>
       <body>
@@ -378,5 +279,47 @@ const ExportModule = {
       </html>
     `);
     printDocument.close();
-  }
+  },
+
+  // Print only the thermal receipt (black & white) using the saved thermal layout / paper width / footer.
+  // Read-only: nothing about the sale, stock, payments or invoice numbering is touched.
+  printThermalBill() {
+    const invoice = this._currentInvoice;
+    if (!invoice) { Utils.toast('No invoice to print', 'error'); return; }
+    const tp = InvoiceThemes.load().thermal;
+    const receipt = InvoiceThemes.buildThermal(invoice, this._currentCustomer, this._currentSettings || {}, tp);
+
+    const printFrame = document.createElement('iframe');
+    printFrame.setAttribute('aria-hidden', 'true');
+    // Width matches the paper so the receipt is laid out (and measured) at its real size.
+    printFrame.style.cssText = `position:fixed;width:${tp.width}mm;height:1px;opacity:0;pointer-events:none;border:0;`;
+    document.body.appendChild(printFrame);
+    const cleanup = () => { if (printFrame.parentNode) printFrame.parentNode.removeChild(printFrame); };
+    printFrame.onload = () => {
+      // Browsers cannot size a print page to its content ("auto" height is not supported), so measure the
+      // rendered receipt and declare an exact page size: <paper width> x <receipt height>. Save-as-PDF and
+      // printers whose driver honours CSS page size will then get a receipt-sized page instead of A4.
+      try {
+        const d = printFrame.contentDocument;
+        const el = d.getElementById('thermal-printable');
+        if (el) {
+          const heightMm = Math.ceil(el.getBoundingClientRect().height * 25.4 / 96) + 2; // +2mm safety so no 2nd page
+          const pageStyle = d.createElement('style');
+          pageStyle.textContent = `@page { size: ${tp.width}mm ${heightMm}mm; margin: 0; }`;
+          d.head.appendChild(pageStyle);
+        }
+      } catch (e) { console.warn('Could not size thermal page to content:', e); }
+      printFrame.contentWindow.focus();
+      printFrame.contentWindow.print();
+    };
+    printFrame.contentWindow.onafterprint = cleanup;
+
+    const doc = printFrame.contentDocument;
+    doc.open();
+    doc.write(`<!DOCTYPE html><html><head><title>Receipt - ${Utils.escapeHtml(invoice.invoiceNumber || 'Bill')}</title>
+      <style>${InvoiceThemes.thermalPrintCSS(tp.width)}
+        .eb-thermal { margin: 0 auto; padding: 2mm 0; }
+      </style></head><body>${receipt}</body></html>`);
+    doc.close();
+  },
 };

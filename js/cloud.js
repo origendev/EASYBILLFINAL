@@ -19,7 +19,53 @@ const Cloud = {
   imageRefreshTimer: null,
   hasShownSyncError: false,
   authMode: 'signin',
-  authAudience: null,
+  authAudience: 'business',
+  subscription: null,
+  isSuperAdmin: false,
+  /* Subscription rules live in the database (current_subscription / owner_subscription_status).
+     The app only reads the result. With enforcement OFF (default) access_mode is always 'normal',
+     so a missing subscription never blocks anyone. */
+  canWrite() {
+    const mode = (this.subscription || {}).access_mode;
+    return !mode || mode === 'normal';
+  },
+  accessBlocked() { return (this.subscription || {}).access_mode === 'blocked'; },
+  isSubscriptionBackendMissing(error) {
+    const text = `${error?.code || ''} ${error?.message || ''}`.toLowerCase();
+    return ['pgrst202', '42883', '42p01'].some(c => text.includes(c)) || text.includes('schema cache') || text.includes('could not find the function');
+  },
+  async refreshSubscriptionStatus() {
+    if (!this.businessId || !this.client || !this.user) return this.subscription;
+    const owner = String(this.role || '').toLowerCase() === 'owner';
+    const open = { status: 'unsubscribed', access_mode: 'normal', enforced: false };
+    const { data, error } = await this.client.rpc(owner ? 'owner_subscription_status' : 'current_subscription', { p_business_id: this.businessId });
+    if (error) {
+      // Developer diagnostics stay in the console; the user is not locked out by a missing/unreachable subscription backend.
+      console.error('[EasyBILL] Subscription status check failed:', error);
+      if (this.isSubscriptionBackendMissing(error)) this.subscription = { ...open, backend_missing: true };
+      else if (!this.subscription) this.subscription = { ...open, unavailable: true };
+      if (typeof App !== 'undefined') App.applySubscriptionRestriction();
+      return this.subscription;
+    }
+    const row = owner ? data : (Array.isArray(data) ? data[0] : data);
+    if (!row) {
+      if (!owner) throw new Error('Your business membership is inactive or no longer exists. Contact the business owner.');
+      this.subscription = open;
+    } else {
+      this.subscription = { ...open, ...row };
+    }
+    if (typeof App !== 'undefined') App.applySubscriptionRestriction();
+    return this.subscription;
+  },
+  async checkSuperAdmin() {
+    this.isSuperAdmin = false;
+    if (!this.client || !this.user) return false;
+    try {
+      const { data, error } = await this.client.rpc('is_super_admin');
+      this.isSuperAdmin = !error && data === true;   // server-side decision only; a missing function simply means "not an admin"
+    } catch (e) { this.isSuperAdmin = false; }
+    return this.isSuperAdmin;
+  },
 
   isConfigured() {
     const config = window.EASYBILL_SUPABASE_CONFIG || {};
@@ -44,16 +90,8 @@ const Cloud = {
     if (!window.supabase) {
       throw new Error('Supabase client library did not load. Check your internet connection.');
     }
-    try {
-      const projectRef = new URL(url).hostname.split('.')[0];
-      window.localStorage.removeItem(`sb-${projectRef}-auth-token`);
-    } catch (error) {
-      console.warn('Could not clear the previous Supabase sign-in session:', error);
-    }
     this.configured = true;
-    this.client = window.supabase.createClient(url, key, {
-      auth: { persistSession: false }
-    });
+    this.client = window.supabase.createClient(url, key);
     this.client.auth.onAuthStateChange(event => {
       if (event === 'PASSWORD_RECOVERY') this.showPasswordReset();
       if (event === 'SIGNED_OUT' && this.user) {
@@ -61,6 +99,8 @@ const Cloud = {
         this.business = null;
         this.businessId = null;
         this.role = null;
+        this.subscription = null;
+        this.isSuperAdmin = false;
         this.ready = false;
         Storage.PREFIX = 'easybill_';
         if (this.imageRefreshTimer) clearInterval(this.imageRefreshTimer);
@@ -94,67 +134,48 @@ const Cloud = {
   showAuth(message = '') {
     const screen = document.getElementById('auth-screen');
     if (!screen) return;
-    this.authAudience = null;
-    this.authMode = 'signin';
     screen.hidden = false;
     this.renderAuth(message);
     this.setStatus('signed-out');
   },
 
-  renderAuth(message = '', email = '') {
+  renderAuth(message = '', isError = false) {
     const screen = document.getElementById('auth-screen');
     if (!screen) return;
     const signingUp = this.authMode === 'signup';
-    if (!this.authAudience && !signingUp) {
-      screen.innerHTML = `
-        <section class="auth-panel auth-choice-panel" aria-labelledby="auth-title">
-          <div class="auth-brand"><img src="css/easybill-logo.png" alt="EasyBill logo"></div>
-          <h1 id="auth-title">Choose your sign-in</h1>
-          <p class="auth-description">Select the account type for your EasyBill workspace.</p>
-          <div class="auth-entry-options">
-            <button type="button" class="auth-entry-option" onclick="Cloud.setAuthAudience('business')">
-              <span class="auth-entry-icon"><i data-lucide="store"></i></span>
-              <span><strong>Owner / Manager</strong><small>Products, analytics, staff, settings, and business operations</small></span>
-              <i data-lucide="arrow-right"></i>
-            </button>
-            <button type="button" class="auth-entry-option" onclick="Cloud.setAuthAudience('employee')">
-              <span class="auth-entry-icon"><i data-lucide="scan-line"></i></span>
-              <span><strong>Billing / Cashier</strong><small>Point of sale, customers, shifts, and billing loyalty</small></span>
-              <i data-lucide="arrow-right"></i>
-            </button>
-          </div>
-          <p class="auth-message" role="status" aria-live="polite">${Utils.escapeHtml(message)}</p>
-        </section>
-      `;
-      if (window.Icons?.renderAll) Icons.renderAll();
-      return;
-    }
     const businessAudience = this.authAudience === 'business';
-    const title = signingUp ? 'Create your business account' : (businessAudience ? 'Owner / manager sign in' : 'Billing / cashier sign in');
+    const title = signingUp ? 'Create your business account' : (businessAudience ? 'Business account sign in' : 'Employee account sign in');
     const description = signingUp
       ? 'Create your business workspace. You can invite employees after setup.'
       : (businessAudience
-        ? 'Owner and manager access for products, reports, settings, and business operations.'
-        : 'Billing access for cashiers. Use the account credentials provided by your business owner.');
+        ? 'For business owners and managers. Sign in with your registered email and password.'
+        : 'For staff invited by a business owner. Use the employee account credentials provided to you.');
     screen.innerHTML = `
       <section class="auth-panel" aria-labelledby="auth-title">
         <div class="auth-brand"><img src="css/easybill-logo.png" alt="EasyBill logo"></div>
-        <button class="auth-back" type="button" onclick="Cloud.backToAuthChoices()"><i data-lucide="arrow-left"></i> All sign-in options</button>
+        <div class="auth-audience" role="group" aria-label="Choose account type">
+          <button type="button" class="auth-audience-option ${businessAudience ? 'active' : ''}" aria-pressed="${businessAudience}" onclick="Cloud.setAuthAudience('business')">
+            <span class="auth-audience-icon"><i data-lucide="store"></i></span><span><strong>Business Account</strong><small>Owner / Manager</small></span>
+          </button>
+          <button type="button" class="auth-audience-option ${!businessAudience ? 'active' : ''}" aria-pressed="${!businessAudience}" onclick="Cloud.setAuthAudience('employee')">
+            <span class="auth-audience-icon"><i data-lucide="users"></i></span><span><strong>Employee Account</strong><small>Cashier / Staff</small></span>
+          </button>
+        </div>
         <h1 id="auth-title">${title}</h1>
         <p class="auth-description">${description}</p>
         <form class="auth-form" onsubmit="Cloud.submitAuth(event)">
           ${signingUp ? '<label class="form-label" for="auth-name">Your name</label><input class="form-control" id="auth-name" name="name" autocomplete="name" required>' : ''}
           <label class="form-label" for="auth-email">Email</label>
-          <input class="form-control" id="auth-email" name="email" type="email" autocomplete="email" value="${Utils.escapeHtml(email)}" required>
+          <input class="form-control" id="auth-email" name="email" type="email" autocomplete="email" required>
           <label class="form-label" for="auth-password">Password</label>
           <input class="form-control" id="auth-password" name="password" type="password" autocomplete="${signingUp ? 'new-password' : 'current-password'}" minlength="6" required>
-          <p class="auth-message" role="status" aria-live="polite">${Utils.escapeHtml(message)}</p>
-          <button class="btn btn-primary auth-submit" type="submit">${signingUp ? 'Create business account' : (businessAudience ? 'Sign in as owner / manager' : 'Sign in to billing')}</button>
+          <p class="auth-message ${isError ? 'auth-message-error' : ''}" role="status" aria-live="polite">${Utils.escapeHtml(message)}</p>
+          <button class="btn btn-primary auth-submit" type="submit">${signingUp ? 'Create business account' : (businessAudience ? 'Sign in as business' : 'Sign in as employee')}</button>
         </form>
         ${signingUp ? '' : '<button class="auth-switch" type="button" onclick="Cloud.requestPasswordReset()">Forgot password?</button>'}
         ${businessAudience
           ? `<button class="auth-switch" type="button" onclick="Cloud.toggleAuthMode()">${signingUp ? 'Already have an account? Sign in' : 'New to EasyBill? Create a business account'}</button>`
-          : '<p class="auth-footnote">Billing accounts are created by the business owner. Ask your owner or manager to invite or activate your cashier account.</p>'}
+          : '<p class="auth-footnote">Employees cannot create a business account from this screen. Ask your business owner to invite or activate your staff account.</p>'}
       </section>
     `;
     if (window.Icons?.renderAll) Icons.renderAll();
@@ -165,12 +186,6 @@ const Cloud = {
     this.authAudience = audience;
     // Only business owners may start the self-service business registration flow.
     if (audience === 'employee' && this.authMode === 'signup') this.authMode = 'signin';
-    this.renderAuth();
-  },
-
-  backToAuthChoices() {
-    this.authAudience = null;
-    this.authMode = 'signin';
     this.renderAuth();
   },
 
@@ -188,7 +203,6 @@ const Cloud = {
     button.disabled = true;
     button.textContent = this.authMode === 'signup' ? 'Creating account...' : 'Signing in...';
 
-    let authenticationCompleted = false;
     try {
       const result = this.authMode === 'signup'
         ? await this.client.auth.signUp({
@@ -202,11 +216,10 @@ const Cloud = {
         : await this.client.auth.signInWithPassword({ email, password });
       if (result.error) throw result.error;
       if (!result.data.session) {
-        this.renderAuth('Check your email to confirm the account, then sign in here.', email);
+        this.renderAuth('Check your email to confirm the account, then sign in here.');
         return;
       }
       this.user = result.data.user;
-      authenticationCompleted = true;
       this.needsBusiness = true;
       await this.findBusiness();
       if (this.needsBusiness) {
@@ -219,30 +232,27 @@ const Cloud = {
       }
       const ownerManager = ['owner', 'manager'].includes(String(this.role || '').toLowerCase());
       if (this.authAudience === 'business' && !ownerManager) {
-        this.renderAuth('This account is assigned a billing role. Choose Billing / Cashier to continue.');
+        this.renderAuth('This account is assigned an employee role. Choose Employee Account to continue.');
         return;
       }
       if (this.authAudience === 'employee' && ownerManager) {
-        this.renderAuth('This account has owner/manager access. Choose Owner / Manager to continue.');
+        this.renderAuth('This account has business owner/manager access. Choose Business Account to continue.');
         return;
       }
       document.getElementById('auth-screen').hidden = true;
       App.startApplication();
     } catch (error) {
       console.error('Supabase authentication error:', error);
-      const detail = this.friendlyError(error);
-      this.renderAuth(authenticationCompleted
-        ? `Authentication succeeded, but EasyBill could not load your business access. ${detail}`
-        : detail, email);
+      this.renderAuth(this.friendlyError(error), true);
     }
   },
 
   async requestPasswordReset() {
     const email = document.getElementById('auth-email')?.value.trim();
-    if (!email) {
-      this.renderAuth('Enter your email address first.');
-      return;
-    }
+  if (!email) {
+    this.renderAuth('Enter your email address first.', true);
+    return;
+  }
     try {
       const { error } = await this.client.auth.resetPasswordForEmail(email, {
         redirectTo: window.location.origin + window.location.pathname + '#reset-password'
@@ -354,8 +364,11 @@ const Cloud = {
       if (businessError) throw businessError;
       this.business = business;
       Storage.PREFIX = `easybill_${businessId}_`;
-      await this.migrateLegacyData();
-      await this.loadBusinessData();
+      await this.refreshSubscriptionStatus();
+      if (this.canWrite()) {
+        await this.migrateLegacyData();
+        await this.loadBusinessData();
+      }
       this.ready = true;
       this.needsBusiness = false;
       document.getElementById('auth-screen').hidden = true;
@@ -390,29 +403,19 @@ const Cloud = {
   },
 
   friendlyError(error) {
+    console.error('[EasyBILL] Request failed:', error);
     const message = String(error?.message || '').toLowerCase();
-    const code = String(error?.code || '').toLowerCase();
     if (message.includes('library did not load')) return 'A required app file (Supabase client) did not load. Reinstall or reload the app.';
     if (message.includes('invalid login credentials')) return 'Email or password is incorrect.';
     if (message.includes('already registered')) return 'An account with this email already exists. Sign in instead.';
-    if (message.includes('email not confirmed') || message.includes('email_not_confirmed')) return 'Confirm your email using the link sent by Supabase, then sign in again.';
-    if (message.includes('too many requests') || message.includes('rate limit')) return 'Too many attempts were made. Wait a few minutes, then try again.';
-    if (code === 'weak_password' || message.includes('password should be') || message.includes('password must contain')) return 'Password must contain at least 6 characters.';
+    if (message.includes('password')) return 'Password must contain at least 6 characters.';
     if (message.includes('fetch') || message.includes('network') || message.includes('failed to fetch')) return 'Could not reach Supabase. Check your internet connection, then verify the project URL and publishable key in js/supabase-config.js.';
     if (message.includes('invalid api key') || message.includes('apikey') || message.includes('api key')) return 'Supabase rejected the configured API key. Verify the publishable key in js/supabase-config.js matches this project.';
     if (message.includes('project not found') || message.includes('tenant')) return 'The configured Supabase project could not be found. Verify the project URL in js/supabase-config.js.';
-    if (['pgrst200', 'pgrst202', 'pgrst205', '42p01'].includes(code) || message.includes('relation') || message.includes('function') || message.includes('schema cache')) {
-      const detail = String(error?.message || '').trim();
-      const guidance = 'Required EasyBill database objects are missing. For an existing project, apply supabase/migrations/20261016_stage1_10_additive.sql in the SQL Editor; use supabase/setup.sql only for a new project.';
-      return detail ? `${guidance} Supabase detail: ${detail.slice(0, 180)}` : guidance;
+    if (message.includes('relation') || message.includes('function') || message.includes('schema cache')) {
+      return 'A required database object is missing. Apply the pending migrations in supabase/migrations (see docs/SUBSCRIPTION_SYSTEM.md), then reload.';
     }
-    if (message.includes('row-level security') || message.includes('permission denied') || message.includes('not allowed')) {
-      return 'Supabase denied access to this account or business data. Check the project RLS policies and active business membership.';
-    }
-    const detail = String(error?.message || error?.error_description || '').trim();
-    return detail
-      ? `Supabase returned: ${detail.slice(0, 240)}`
-      : 'The request failed without a server error message. Check the app console and Supabase Auth logs for details.';
+    return 'The request could not be completed. Check your connection and Supabase setup.';
   },
 
   async activateBusiness(businessId, role) {
@@ -426,7 +429,8 @@ const Cloud = {
         .select('*').eq('id', businessId).single();
       if (error) throw error;
       this.business = business;
-      await this.loadBusinessData();
+      await this.refreshSubscriptionStatus();
+      if (!this.accessBlocked()) await this.loadBusinessData();
       this.hydrating = false;
       this.ready = true;
       this.needsBusiness = false;
@@ -443,24 +447,51 @@ const Cloud = {
 
   async loadBusinessData() {
     const businessId = this.businessId;
+    // Invoices already on this device when the reload starts. Anything that appears while the
+    // request is in flight (e.g. a sale completed meanwhile) must not be wiped by the older snapshot.
+    const knownInvoiceIdsAtStart = new Set(Storage.getAll('invoices').map(row => String(row.id)));
     const queries = await Promise.all([
       this.client.from('customers').select('*').eq('business_id', businessId).order('created_at', { ascending: false }),
       this.client.from('products').select('id,business_id,name,description,image_url,barcode,hsn_sac,unit,unit_price,gst_rate,current_stock,low_stock_threshold,manufacturing_date,expiry_date,track_stock,created_at,updated_at').eq('business_id', businessId).order('created_at', { ascending: false }),
       this.client.from('invoices').select('*, invoice_items(*), invoice_payments(*)').eq('business_id', businessId).order('created_at', { ascending: false }),
+      this.client.from('returns').select('*, return_items(*)').eq('business_id', businessId).order('created_at', { ascending: false }),
       this.client.from('business_settings').select('*').eq('business_id', businessId).maybeSingle(),
       this.client.from('loyalty_settings').select('*').eq('business_id', businessId).maybeSingle()
     ]);
     const failed = queries.find(result => result.error);
     if (failed) throw failed.error;
-    const [customers, products, invoices, settings, loyaltySettings] = queries.map(result => result.data);
+    const [customers, products, invoices, returns, settings, loyaltySettings] = queries.map(result => result.data);
     const mappedCustomers = (customers || []).map(row => this.mapCustomer(row));
     const mappedProducts = (products || []).map(row => this.mapProduct(row));
     if (['owner','manager'].includes(this.role)) { const {data: costs, error: costError} = await this.client.rpc('get_business_product_costs',{p_business_id:businessId}); if(costError) throw costError; const byId=new Map((costs||[]).map(c=>[c.product_id,Number(c.purchase_price)||0])); mappedProducts.forEach(p=>{p.costPrice=byId.get(p.id)??0;p.purchasePrice=p.costPrice;}); }
     const mappedInvoices = (invoices || []).map(row => this.mapInvoice(row));
+    const invoiceItemsById = new Map((invoices || []).flatMap(invoice => (invoice.invoice_items || []).map(item => [String(item.id), item])));
+    const mappedReturns = (returns || []).map(row => {
+      const item = row.return_items?.[0] || {};
+      const invoiceItem = invoiceItemsById.get(String(item.invoice_item_id));
+      const refundAmount = Number(row.refund_amount) || 0;
+      const taxAmount = invoiceItem && Number(invoiceItem.total) > 0
+        ? Number((refundAmount * (Number(invoiceItem.tax) || 0) / Number(invoiceItem.total)).toFixed(2))
+        : null;
+      return {
+        id: row.id, invoiceId: row.invoice_id, invoiceItemId: item.invoice_item_id || '', productId: item.product_id || '',
+        invoiceNumber: '', productName: item.product_name || 'Returned item',
+        quantity: Number(item.quantity) || 0, amount: refundAmount, taxAmount,
+        method: row.refund_method || '', disposition: row.stock_disposition || '',
+        reason: row.reason || '', status: row.status, createdAt: row.created_at,
+        refundedAt: row.refunded_at || '', cloudSynced: true
+      };
+    });
+    const cloudReturnIds = new Set(mappedReturns.map(row => String(row.id)));
+    const localReturns = Storage.getAll('returns').filter(row => !row.cloudSynced && !cloudReturnIds.has(String(row.id)));
     this.hydrating = true;
     Storage.replaceLocal('customers', mappedCustomers);
     Storage.replaceLocal('products', mappedProducts);
-    Storage.replaceLocal('invoices', mappedInvoices);
+    const cloudInvoiceIds = new Set(mappedInvoices.map(row => String(row.id)));
+    const invoicesAddedDuringLoad = Storage.getAll('invoices').filter(row => !cloudInvoiceIds.has(String(row.id)) && !knownInvoiceIdsAtStart.has(String(row.id)));
+    Storage.replaceLocal('invoices', [...invoicesAddedDuringLoad, ...mappedInvoices]);
+    this._invoicesSyncedAt = Date.now();
+    Storage.replaceLocal('returns', [...localReturns, ...mappedReturns]);
     Storage.replaceLocal('settings', this.mapSettings(settings, this.business));
     if (loyaltySettings) Storage.set('loyaltySettings',{earnRate:Number(loyaltySettings.earn_points_per_100)||0,pointValue:Number(loyaltySettings.currency_per_point)||0,minimumRedemptionPoints:Number(loyaltySettings.minimum_redemption_points)||0});
     Storage.setInvoiceCounter(Number(settings?.last_invoice_number) || 0);
@@ -568,6 +599,7 @@ const Cloud = {
   },
 
   async saveCustomer(customer, id = null) {
+    if (!this.canWrite()) throw new Error('This business is in read-only mode. Renew the subscription or contact EasyBILL support.');
     const customerId = id && this.isUuid(id) ? id : null;
     const payload = {
       business_id: this.businessId,
@@ -592,6 +624,7 @@ const Cloud = {
   },
 
   async deleteCustomer(id) {
+    if (!this.canWrite()) throw new Error('This business is in read-only mode.');
     const { error } = await this.client.from('customers').delete()
       .eq('id', id).eq('business_id', this.businessId);
     if (error) throw error;
@@ -617,7 +650,26 @@ const Cloud = {
     return path;
   },
 
-  async saveProduct(product, id = null) {
+    async saveProduct(product, id = null) {
+    if (!this.canWrite()) throw new Error('This business is in read-only mode.');
+    if (this.role === 'cashier') {
+      if (id) throw new Error('Cashiers can add products but cannot edit existing ones.');
+      const { data: added, error: addError } = await this.client.rpc('cashier_add_product', {
+        p_business_id: this.businessId,
+        p_product: {
+          name: product.name.trim(), description: product.description || null,
+          barcode: product.barcode || null, hsn_sac: product.hsn || null, unit: product.unit || 'Pcs',
+          unit_price: Number(product.price) || 0, gst_rate: Number(product.gstRate) || 0,
+          current_stock: Number(product.stock) || 0, low_stock_threshold: Number(product.lowStockThreshold) || 0,
+          manufacturing_date: product.manufacturingDate || null, expiry_date: product.expiryDate || null,
+          track_stock: Boolean(product.trackStock || Number(product.stock) > 0)
+        }
+      });
+      if (addError) throw addError;
+      const savedByCashier = this.mapProduct(added);
+      Storage.upsertLocal('products', savedByCashier);
+      return savedByCashier;
+    }
     const productId = id && this.isUuid(id) ? id : crypto.randomUUID();
     const previousImage = Storage.getById('products', productId)?.image || '';
     let imagePath = product.image || '';
@@ -645,9 +697,11 @@ const Cloud = {
     });
     if (error) throw error;
     const { data, error: readError } = await this.client.from('products')
-      .select('*').eq('id', productId).eq('business_id', this.businessId).single();
+      .select('id,business_id,name,description,image_url,barcode,hsn_sac,unit,unit_price,gst_rate,current_stock,low_stock_threshold,manufacturing_date,expiry_date,track_stock,created_at,updated_at')
+      .eq('id', productId).eq('business_id', this.businessId).single();
     if (readError) throw readError;
     const saved = this.mapProduct(data);
+    if (['owner', 'manager'].includes(this.role)) { saved.costPrice = saved.purchasePrice = payload.purchase_price; }
     if (id && id !== saved.id) {
       Storage.removeLocal('products', id);
     }
@@ -662,6 +716,7 @@ const Cloud = {
   },
 
   async deleteProduct(id) {
+    if (!this.canWrite()) throw new Error('This business is in read-only mode.');
     const product = Storage.getById('products', id);
     const { error } = await this.client.from('products').delete()
       .eq('id', id).eq('business_id', this.businessId);
@@ -706,6 +761,7 @@ const Cloud = {
   },
 
   async saveInvoice(invoice, id = null) {
+    if (!this.canWrite()) throw new Error('This business is in read-only mode.');
     const payload = this.invoicePayload({ ...invoice, id: id || invoice.id });
     const rpcName = Array.isArray(invoice.payments) && invoice.payments.length ? 'save_invoice_with_payments' : 'save_invoice_with_stock';
     const rpcArgs = {
@@ -720,7 +776,9 @@ const Cloud = {
       .select('*, invoice_items(*), invoice_payments(*)').eq('id', invoiceId).eq('business_id', this.businessId).single();
     if (readError) throw readError;
     const saved = this.mapInvoice(data);
-    Storage.upsertLocal('invoices', saved);
+    // Keep the local list newest-first like the server list: put the new sale at the front (no duplicates).
+    Storage.replaceLocal('invoices', [saved, ...Storage.getAll('invoices').filter(row => String(row.id) !== String(saved.id))]);
+    this._invoicesSyncedAt = Date.now();
     const counterMatch = /([0-9]+)$/.exec(saved.invoiceNumber || '');
     if (counterMatch) {
       Storage.setInvoiceCounter(Math.max(Storage.getInvoiceCounter(), Number(counterMatch[1])));
@@ -749,7 +807,37 @@ const Cloud = {
     await this.refreshAssetUrls(products);
   },
 
+  // Re-reads invoices from Supabase into the local cache. One request at a time: concurrent callers share it.
+  // Offline-pending sales and invoices saved locally while the request was in flight are kept.
+  refreshInvoices() {
+    if (!this.client || !this.businessId) return Promise.reject(new Error('Not connected to the cloud business.'));
+    if (this._invoiceRefresh) return this._invoiceRefresh;
+    const knownBefore = new Set(Storage.getAll('invoices').map(row => String(row.id)));
+    this._invoiceRefresh = (async () => {
+      const { data, error } = await this.client.from('invoices')
+        .select('*, invoice_items(*), invoice_payments(*)').eq('business_id', this.businessId).order('created_at', { ascending: false });
+      if (error) throw error;
+      const mapped = (data || []).map(row => this.mapInvoice(row));
+      const cloudIds = new Set(mapped.map(row => String(row.id)));
+      const keep = Storage.getAll('invoices').filter(row => !cloudIds.has(String(row.id)) && (row.syncStatus === 'pending' || !knownBefore.has(String(row.id))));
+      if (!Storage.replaceLocal('invoices', [...keep, ...mapped])) throw new Error('The refreshed sales could not be stored on this device.');
+      this._invoicesSyncedAt = Date.now();
+      return mapped.length;
+    })().finally(() => { this._invoiceRefresh = null; });
+    return this._invoiceRefresh;
+  },
+
+  // Pull the latest invoices when a screen that lists them opens. Throttled and shared:
+  // no request if invoices were synced in the last 15 s or one is already running.
+  ensureFreshInvoices() {
+    if (!this.user || !this.client || !this.businessId) return;
+    if (this._invoiceFreshBusy || (this._invoicesSyncedAt && Date.now() - this._invoicesSyncedAt < 15000)) return;
+    this._invoiceFreshBusy = true;
+    this.refreshInvoices().catch(error => console.warn('Invoice list refresh failed:', error.message)).finally(() => { this._invoiceFreshBusy = false; });
+  },
+
   async updateInvoiceStatus(id, status) {
+    if (!this.canWrite()) throw new Error('This business is in read-only mode.');
     const { error } = await this.client.rpc('set_invoice_status', {
       p_business_id: this.businessId,
       p_invoice_id: id,
@@ -765,6 +853,7 @@ const Cloud = {
   },
 
   async deleteInvoice(id) {
+    if (!this.canWrite()) throw new Error('This business is in read-only mode.');
     const { error } = await this.client.rpc('delete_invoice_and_restore_stock', {
       p_business_id: this.businessId, p_invoice_id: id
     });
@@ -774,6 +863,7 @@ const Cloud = {
   },
 
   async clearBusinessData() {
+    if (!this.canWrite()) throw new Error('This business is in read-only mode.');
     const { error } = await this.client.rpc('clear_business_data', {
       p_business_id: this.businessId
     });
@@ -801,6 +891,7 @@ const Cloud = {
   },
 
   async saveBusinessSettings(settings) {
+    if (!this.canWrite()) throw new Error('This business is in read-only mode.');
     const previousLogo = Storage.get('settings')?.logo || '';
     let logoPath = settings.logo || '';
     if (logoPath.startsWith('data:image/')) {
@@ -985,6 +1076,8 @@ const Cloud = {
     this.business = null;
     this.businessId = null;
     this.role = null;
+    this.subscription = null;
+    this.isSuperAdmin = false;
     this.ready = false;
     this.needsBusiness = false;
     if (this.imageRefreshTimer) clearInterval(this.imageRefreshTimer);

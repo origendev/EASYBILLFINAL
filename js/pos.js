@@ -13,15 +13,388 @@ const POS = {
   scannerStream: null,
   scannerFrame: null,
   scannerDetector: null,
+  billSessions: [],
+  activeBillIndex: 0,
+  showBillOverview: true,
+  billsLoadedFor: null,
+  _addingBill: false,
+
+  // ---- Persistent open bills + bill numbering -------------------------------------------------
+  // Open bills (cart contents only) are kept on this device so a refresh / restart does not lose pending
+  // customers. Bill NUMBERS come from a counter that only ever goes up during a business day: completing or
+  // closing a bill never frees its number. In cloud mode the counter lives in the database
+  // (next_pos_bill_number) so several employees can never receive the same number; this device counter is
+  // the fallback when the database function is unavailable (offline / migration not yet applied).
+  scopeKey() {
+    return (typeof Cloud !== 'undefined' && Cloud && Cloud.businessId) ? String(Cloud.businessId) : 'local';
+  },
+  billStoreKey() { return `pos_open_bills:${this.scopeKey()}`; },
+  billCounterKey() { return `pos_bill_counter:${this.scopeKey()}`; },
+  canStore() { return typeof Storage !== 'undefined' && Storage && typeof Storage.get === 'function' && typeof Storage.set === 'function'; },
+  businessDateLocal() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  },
+  persistBills() {
+    if (!this.canStore()) return;
+    // Never write one business's bills under another business's key (e.g. after a sign-out / sign-in on the
+    // same page): bills are only saved under the scope they were loaded for.
+    if (this.billsLoadedFor && this.billsLoadedFor !== this.billStoreKey()) return;
+    let saved = false;
+    try {
+      saved = Storage.set(this.billStoreKey(), { bills: this.billSessions, savedAt: new Date().toISOString() }) !== false;
+    } catch (error) { console.warn('Open bills could not be saved on this device:', error); }
+    // Storage.set reports a full / blocked disk by returning false. Say so once, because a refresh would lose the bills.
+    if (!saved && !this._persistWarned) {
+      this._persistWarned = true;
+      if (typeof Utils !== 'undefined' && Utils.toast) Utils.toast('Open bills could not be saved on this device. Free up storage space; a refresh may lose them.', 'error');
+    }
+    if (saved) this._persistWarned = false;
+  },
+  // Saves the bill that is currently selected (customer, payment, loyalty and split choices live on it).
+  persistActiveBill() {
+    // getActiveBill() normalises (re-creates) this.billSessions, so it must run before the array is read.
+    const active = this.getActiveBill();
+    if (this.billSessions.includes(active)) this.persistBills();
+  },
+  restoreBills() {
+    const key = this.billStoreKey();
+    if (this.billsLoadedFor === key) return;
+    this.billsLoadedFor = key;
+    let saved = null;
+    if (this.canStore()) { try { saved = Storage.get(key); } catch (error) { saved = null; } }
+    this.billSessions = saved && Array.isArray(saved.bills) ? saved.bills : [];
+    this.activeBillIndex = 0;
+    this.showBillOverview = true;
+  },
+  nextLocalBillNumber() {
+    const today = this.businessDateLocal();
+    if (!this.canStore()) {
+      const used = (this.billSessions || []).map(bill => Number(String(bill.label).replace(/\D/g, '')) || 0);
+      return Math.max(0, ...used) + 1;
+    }
+    const counter = Storage.get(this.billCounterKey()) || {};
+    const next = (counter.date === today ? Number(counter.last) || 0 : 0) + 1;
+    Storage.set(this.billCounterKey(), { date: today, last: next });
+    return next;
+  },
+  cloudBillNumbersAvailable() {
+    return typeof Cloud !== 'undefined' && Cloud && Cloud.user && Cloud.client && Cloud.businessId;
+  },
+  async nextBillNumber() {
+    if (this.cloudBillNumbersAvailable()) {
+      try {
+        const { data, error } = await Cloud.client.rpc('next_pos_bill_number', { p_business_id: Cloud.businessId });
+        if (error) throw error;
+        const number = Number(data);
+        if (Number.isInteger(number) && number > 0) return number;
+        throw new Error('The database returned an invalid bill number.');
+      } catch (error) {
+        console.warn('Database bill numbering unavailable; using this device\'s counter:', error?.message || error);
+        if (!this._billNumberFallbackNotified) {
+          this._billNumberFallbackNotified = true;
+          Utils.toast('Bill numbers are being counted on this device only until the database is reachable / updated.', 'warning');
+        }
+      }
+    }
+    return this.nextLocalBillNumber();
+  },
+  canResetBillNumber() {
+    if (typeof Cloud === 'undefined' || !Cloud || !Cloud.user) return true; // local single-user workspace
+    // Owner, Manager and Cashier (employee) may reset. The database enforces the same list, so this is only UI.
+    return ['owner', 'manager', 'cashier'].includes(String(Cloud.role || '').toLowerCase());
+  },
+  async resetBillNumber() {
+    if (!this.canResetBillNumber()) {
+      Utils.toast('You do not have permission to reset the bill number.', 'error');
+      return false;
+    }
+    if (this.checkoutInProgress) {
+      Utils.toast('Wait for the current sale to finish before resetting the bill number.', 'warning');
+      return false;
+    }
+    const openCount = (this.billSessions || []).length;
+    const confirmed = await Utils.confirm(
+      'Reset bill number?',
+      `All current open/draft bills${openCount ? ` (${openCount} right now)` : ''} will be cleared and the next bill will start from Bill 1. Completed invoices, receipts, sales, payments, returns and history are not changed or deleted.`,
+      { confirmLabel: 'Reset and clear open bills' }
+    );
+    if (!confirmed) return false;
+    try {
+      if (this.cloudBillNumbersAvailable()) {
+        const { error } = await Cloud.client.rpc('reset_pos_bill_number', { p_business_id: Cloud.businessId });
+        if (error) throw error;
+      } else if (typeof Cloud !== 'undefined' && Cloud && Cloud.user) {
+        throw new Error('The cloud connection is unavailable. Try again when you are online.');
+      }
+      // The device counter (the offline fallback, or the only counter in a local workspace) restarts too, so
+      // a later fallback can never hand out an old number.
+      if (this.canStore()) Storage.set(this.billCounterKey(), { date: this.businessDateLocal(), last: 0 });
+    } catch (error) {
+      const message = String(error?.message || error);
+      Utils.toast(/could not find the function|schema cache/i.test(message)
+        ? 'Resetting the bill number needs the latest database update (20261101_pos_bill_numbering.sql).'
+        : (typeof Cloud !== 'undefined' && Cloud?.friendlyError ? Cloud.friendlyError(error) : message), 'error');
+      return false;
+    }
+    // Only now that the database reset has succeeded are the open bills cleared.
+    this.clearOpenBills();
+    try { if (typeof Operations !== 'undefined' && Operations.audit) Operations.audit('pos.bill_number_reset', 'pos_bill_counter', this.businessDateLocal(), `Bill number reset by owner; ${openCount} open bill(s) cleared`); } catch (error) { /* audit is best effort */ }
+    Utils.toast('Bill numbering reset. The next bill will be Bill 1.', 'success');
+    return true;
+  },
+
+  // Drops every open/draft bill of the CURRENT business (open bills live only in this device's storage under
+  // this business's own key) plus the working cart state, then shows the empty Open bills screen. It never
+  // touches invoices, sales, payments, returns or any other business's key.
+  clearOpenBills() {
+    this.billSessions = [];
+    this.activeBillIndex = 0;
+    this.showBillOverview = true;
+    this.cart = [];
+    this.customerId = '';
+    this.paymentMethod = 'Cash';
+    this.paymentAllocations = [];
+    this.loyaltyBalance = 0;
+    this.loyaltyPointsToRedeem = 0;
+    this.searchQuery = '';
+    this.billsLoadedFor = this.billStoreKey();
+    this.persistBills();
+    if (typeof App === 'undefined' || !App || App.currentView === 'pos') this.render();
+  },
+
+  // Every entry into POS starts on Open bills; a previously selected bill is never reopened automatically.
+  showOpenBills() {
+    this.restoreBills();
+    this.ensureBillSessions();
+    this.showBillOverview = true;
+    this.activeBillIndex = 0;
+    // Reload the working cart/customer from the bill that is now "current" so a stale cart from the bill that
+    // was open earlier can never be written into a different bill on the next switch.
+    this.syncActiveBillFromState();
+  },
+
+  // Esc: inside a bill's terminal go back to Open bills (cart/customer stay saved on the bill);
+  // on Open bills leave POS.
+  handleEscape() {
+    if (this.checkoutInProgress) {
+      Utils.toast('Payment is in progress. Please wait until it finishes.', 'warning');
+      return false;
+    }
+    if (!this.showBillOverview) { this.openBillOverview(); return true; }
+    return this.exit();
+  },
+
+  createBillSession(label) {
+    return {
+      id: `bill-${Date.now()}-${Math.random().toString(16).slice(2,6)}`,
+      label,
+      cart: [],
+      customerId: '',
+      paymentMethod: 'Cash',
+      paymentAllocations: []
+    };
+  },
+
+  ensureBillSessions() {
+    if (!Array.isArray(this.billSessions)) this.billSessions = [];
+    this.billSessions = this.billSessions.map((bill, index) => ({
+      ...bill,
+      label: bill.label || `Bill ${index + 1}`,
+      cart: Array.isArray(bill.cart) ? bill.cart : [],
+      customerId: bill.customerId || '',
+      paymentMethod: bill.paymentMethod || 'Cash',
+      loyaltyBalance: Number(bill.loyaltyBalance) || 0,
+      loyaltyPointsToRedeem: Number(bill.loyaltyPointsToRedeem) || 0,
+      paymentAllocations: Array.isArray(bill.paymentAllocations) ? bill.paymentAllocations : []
+    }));
+    if (!Number.isInteger(this.activeBillIndex) || this.activeBillIndex < 0 || this.activeBillIndex >= this.billSessions.length) this.activeBillIndex = 0;
+  },
+
+  getActiveBill() {
+    this.ensureBillSessions();
+    // With no open bills there is nothing to edit; hand back a detached, never-listed placeholder.
+    return this.billSessions[this.activeBillIndex] || this.billSessions[0] || this.createBillSession('Bill');
+  },
+
+  syncActiveBillFromState() {
+    const active = this.getActiveBill();
+    this.cart = active.cart;
+    this.customerId = active.customerId;
+    this.paymentMethod = active.paymentMethod;
+    this.loyaltyBalance = Number(active.loyaltyBalance) || 0;
+    this.loyaltyPointsToRedeem = Number(active.loyaltyPointsToRedeem) || 0;
+    this.paymentAllocations = active.paymentAllocations;
+  },
+
+  syncStateToActiveBill() {
+    const active = this.getActiveBill();
+    if (this.paymentMethod === 'Split payment' && typeof document !== 'undefined') {
+      const allocationIds = ['split-cash', 'split-upi', 'split-card', 'split-bank'];
+      const allocationInputs = allocationIds.map(id => document.getElementById(id));
+      if (allocationInputs.some(Boolean)) this.paymentAllocations = allocationInputs.map((input, index) => ({
+        method: ['cash', 'upi', 'card', 'bank_transfer'][index],
+        amount: Number(input?.value) || 0
+      }));
+    }
+    active.cart = this.cart;
+    active.customerId = this.customerId;
+    active.paymentMethod = this.paymentMethod;
+    active.loyaltyBalance = Number(this.loyaltyBalance) || 0;
+    active.loyaltyPointsToRedeem = Number(this.loyaltyPointsToRedeem) || 0;
+    active.paymentAllocations = this.paymentAllocations;
+    if (this.billSessions.includes(active)) this.persistBills();
+  },
+
+  switchBill(index) {
+    this.ensureBillSessions();
+    if (this.checkoutInProgress) {
+      Utils.toast('Wait for the current sale to finish before switching bills.', 'warning');
+      return;
+    }
+    if (index < 0 || index >= this.billSessions.length) return;
+    this.syncStateToActiveBill();
+    this.activeBillIndex = index;
+    this.showBillOverview = false;
+    this.syncActiveBillFromState();
+    this.render();
+  },
+
+  openBill(index) {
+    this.switchBill(index);
+  },
+
+  openBillOverview() {
+    this.syncStateToActiveBill();
+    this.showBillOverview = true;
+    this.persistBills();
+    this.render();
+  },
+
+  async addBill() {
+    this.ensureBillSessions();
+    if (this.checkoutInProgress) {
+      Utils.toast('Wait for the current sale to finish before adding a bill.', 'warning');
+      return false;
+    }
+    if (this._addingBill) return false; // a double-click must not create two bills
+    this._addingBill = true;
+    try {
+      this.syncStateToActiveBill();
+      const usedLabels = new Set(this.billSessions.map(bill => bill.label));
+      let number = await this.nextBillNumber();
+      // A reset (or a new day) can issue a number whose name an older open bill still uses; never show two the same.
+      for (let attempt = 0; usedLabels.has(`Bill ${number}`) && attempt < 50; attempt += 1) number = await this.nextBillNumber();
+      while (usedLabels.has(`Bill ${number}`)) number += 1;
+      this.billSessions.push(this.createBillSession(`Bill ${number}`));
+      this.activeBillIndex = this.billSessions.length - 1;
+      this.showBillOverview = false;
+      this.syncActiveBillFromState();
+      this.persistBills();
+      this.render();
+      return true;
+    } finally {
+      this._addingBill = false;
+    }
+  },
+
+  savePaymentAllocations() {
+    if (this.paymentMethod !== 'Split payment') return;
+    const allocationIds = ['split-cash', 'split-upi', 'split-card', 'split-bank'];
+    const allocationInputs = allocationIds.map(id => document.getElementById(id));
+    if (!allocationInputs.some(Boolean)) return;
+    this.paymentAllocations = allocationInputs.map((input, index) => ({
+      method: ['cash', 'upi', 'card', 'bank_transfer'][index],
+      amount: Number(input?.value) || 0
+    }));
+    this.getActiveBill().paymentAllocations = this.paymentAllocations;
+    this.persistActiveBill();
+  },
+
+  // There is deliberately no closeBill(): an unfinished bill can only leave Open bills by (a) a successful
+  // sale (completeBill) or (b) the confirmed Reset Bill Number action (clearOpenBills).
+
+  // A paid bill leaves the open list for good (its number is never reused), the working state is cleared
+  // and the terminal returns to Open bills so the cashier can pick the next customer's bill.
+  completeBill(billId) {
+    this.ensureBillSessions();
+    const index = this.billSessions.findIndex(bill => bill.id === billId);
+    if (index !== -1) this.billSessions.splice(index, 1);
+    this.activeBillIndex = 0;
+    this.showBillOverview = true;
+    // Load the working state from the bill that is now first (or an empty placeholder when none is left) so the
+    // paid bill's cart can never be carried over, and an empty cart can never be written into a remaining bill.
+    this.syncActiveBillFromState();
+    this.persistBills();
+    this.render();
+  },
+
+  // Leave full-screen POS and go back to the page it was opened from. Open bills are kept.
+  exit() {
+    if (this.checkoutInProgress) {
+      Utils.toast('Payment is in progress. Please wait until it finishes.', 'warning');
+      return false;
+    }
+    this.syncStateToActiveBill();
+    this.persistBills();
+    if (typeof App !== 'undefined' && App.exitPOS) App.exitPOS();
+    return true;
+  },
 
   render() {
+    this.restoreBills();
+    this.ensureBillSessions();
+    if (this.activeBillIndex >= this.billSessions.length) this.showBillOverview = true;
+    this.syncActiveBillFromState();
     const products = this.getFilteredProducts();
     const customers = Storage.getAll('customers').sort((a, b) => a.name.localeCompare(b.name));
     const content = document.getElementById('page-content');
     const now = new Date();
 
+    if (this.showBillOverview) {
+      content.innerHTML = `
+        <section class="pos-bill-overview animate-fade-in" aria-labelledby="pos-bills-heading">
+          <header class="pos-bill-overview-header">
+            <div>
+              <div class="pos-eyebrow">Sales terminal</div>
+              <h2 id="pos-bills-heading">Open bills</h2>
+              <p>Select a bill to open its checkout and sales terminal.</p>
+            </div>
+            <div class="pos-bill-overview-actions">
+              <span class="pos-bill-limit" id="pos-open-bill-count">${this.billSessions.length} open ${this.billSessions.length === 1 ? 'bill' : 'bills'}</span>
+              ${this.canResetBillNumber() ? `<button type="button" class="btn btn-secondary btn-sm" id="pos-reset-bill-number" onclick="POS.resetBillNumber()"><i data-lucide="rotate-ccw"></i> Reset Bill Number</button>` : ''}
+              <button type="button" class="btn btn-secondary btn-sm" onclick="POS.exit()" title="Exit Point of Sale (Esc)"><i data-lucide="log-out"></i> Exit POS</button>
+            </div>
+          </header>
+          <div class="pos-bill-card-grid">
+            ${this.billSessions.map((bill, index) => {
+              const itemCount = bill.cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+              const total = bill.cart.reduce((sum, item) => {
+                const product = Storage.getById('products', item.productId);
+                return product ? sum + (Number(product.price) * Number(item.quantity || 0) * (1 + (Number(product.gstRate) || 0) / 100)) : sum;
+              }, 0);
+              return `<article class="pos-bill-card">
+                <button type="button" class="pos-bill-card-open" onclick="POS.openBill(${index})" aria-label="Open ${Utils.escapeHtml(bill.label)}">
+                  <span class="pos-bill-card-icon"><i data-lucide="receipt-text"></i></span>
+                  <strong>${Utils.escapeHtml(bill.label)}</strong>
+                  <span class="pos-bill-card-status">${itemCount ? `${itemCount} ${itemCount === 1 ? 'item' : 'items'}` : 'New bill'}</span>
+                  <span class="pos-bill-card-total">${Utils.formatCurrency(total)}</span>
+                </button>
+              </article>`;
+            }).join('')}
+            <button type="button" class="pos-bill-card pos-bill-card-add" onclick="POS.addBill()">
+              <span class="pos-bill-add-icon"><i data-lucide="plus"></i></span>
+              <strong>New bill</strong>
+              <span>Start another sale</span>
+            </button>
+          </div>
+        </section>`;
+      Icons.renderAll();
+      return;
+    }
+
     content.innerHTML = `
-      <div class="pos-workspace animate-fade-in">
+      <div class="pos-workspace animate-fade-in" id="pos-active-sale" role="tabpanel" aria-label="Sales terminal and checkout for ${this.getActiveBill().label}">
         <section class="pos-catalog-panel" aria-label="Product catalog">
           <div class="pos-toolbar">
             <div>
@@ -29,9 +402,42 @@ const POS = {
               <h2>Product catalog</h2>
               <p>${now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
             </div>
-            <button class="btn btn-secondary" type="button" onclick="App.navigate('products')">
-              <i data-lucide="package-plus"></i> Manage products
-            </button>
+            <div class="pos-toolbar-actions">
+              <button class="btn btn-secondary" type="button" onclick="POS.openBillOverview()" title="Back to Open bills (Esc)"><i data-lucide="panels-top-left"></i> All bills</button>
+              <button class="btn btn-secondary" type="button" onclick="POS.exit()" title="Exit Point of Sale"><i data-lucide="log-out"></i> Exit POS</button>
+              <button class="btn btn-secondary" type="button" onclick="App.navigate('products')"><i data-lucide="package-plus"></i> Manage products</button>
+            </div>
+          </div>
+
+          <div class="pos-customer-card">
+            <div class="pos-customer-header">
+              <div>
+                <div class="pos-eyebrow">Customer details</div>
+                <h3>Checkout customer</h3>
+              </div>
+            </div>
+            <div class="pos-bill-details compact">
+              <label class="form-label" for="pos-customer">Customer <span class="pos-optional">Optional</span></label>
+              <select class="form-control" id="pos-customer" onchange="POS.setCustomer(this.value)">
+                <option value="" ${!this.customerId ? 'selected' : ''}>Walk-in customer</option>
+                ${customers.map(customer => `<option value="${Utils.escapeHtml(customer.id)}" ${this.customerId === customer.id ? 'selected' : ''}>${Utils.escapeHtml(customer.name)}${customer.phone ? ` · ${Utils.escapeHtml(customer.phone)}` : ''}</option>`).join('')}
+              </select>
+              <div id="pos-loyalty-redemption"></div>
+
+              <div style="display: flex; gap: 8px; margin-top: 8px;">
+                <button type="button" class="btn btn-secondary btn-sm" style="flex: 1; font-size: 11px;" onclick="Customers.openModal()" title="Add New Customer">
+                  <i data-lucide="user-plus"></i> + Customer
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="pos-edit-customer-btn" style="flex: 1; font-size: 11px;" onclick="POS.editCurrentCustomer()" title="Edit Customer Details" ${!this.customerId ? 'disabled' : ''}>
+                  <i data-lucide="pencil"></i> Edit Customer
+                </button>
+              </div>
+
+              <div class="pos-meta-grid">
+                <div><span>Invoice no.</span><strong>Generated at checkout</strong></div>
+                <div><span>Date</span><strong>${Utils.formatDate(Utils.today())}</strong></div>
+              </div>
+            </div>
           </div>
 
           <form class="pos-scanbar" onsubmit="POS.handleBarcode(event)">
@@ -70,29 +476,6 @@ const POS = {
             </button>
           </div>
 
-          <div class="pos-bill-details">
-            <label class="form-label" for="pos-customer">Customer <span class="pos-optional">Optional</span></label>
-            <select class="form-control" id="pos-customer" onchange="POS.setCustomer(this.value)">
-              <option value="" ${!this.customerId ? 'selected' : ''}>Walk-in customer</option>
-              ${customers.map(customer => `<option value="${Utils.escapeHtml(customer.id)}" ${this.customerId === customer.id ? 'selected' : ''}>${Utils.escapeHtml(customer.name)}${customer.phone ? ` · ${Utils.escapeHtml(customer.phone)}` : ''}</option>`).join('')}
-            </select>
-            <div id="pos-loyalty-redemption"></div>
-
-            <div style="display: flex; gap: 8px; margin-top: 8px;">
-              <button type="button" class="btn btn-secondary btn-sm" style="flex: 1; font-size: 11px;" onclick="Customers.openModal()" title="Add New Customer">
-                <i data-lucide="user-plus"></i> + Customer
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="pos-edit-customer-btn" style="flex: 1; font-size: 11px;" onclick="POS.editCurrentCustomer()" title="Edit Customer Details" ${!this.customerId ? 'disabled' : ''}>
-                <i data-lucide="pencil"></i> Edit Customer
-              </button>
-            </div>
-
-            <div class="pos-meta-grid">
-              <div><span>Invoice no.</span><strong>Generated at checkout</strong></div>
-              <div><span>Date</span><strong>${Utils.formatDate(Utils.today())}</strong></div>
-            </div>
-          </div>
-
           <div class="pos-cart-items" id="pos-cart-items"></div>
 
           <div class="pos-totals" id="pos-totals"></div>
@@ -111,6 +494,7 @@ const POS = {
     `;
 
     this.renderCart();
+    if (this.paymentMethod === 'Split payment') this.setPaymentMethod('Split payment');
     Icons.renderAll();
     const barcodeInput = document.getElementById('pos-barcode-input');
     if (barcodeInput) barcodeInput.focus({ preventScroll: true });
@@ -171,8 +555,13 @@ const POS = {
 
   async setCustomer(value) {
     this.customerId = value;
+    const active = this.getActiveBill();
+    active.customerId = value;
     this.loyaltyBalance = 0;
     this.loyaltyPointsToRedeem = 0;
+    active.loyaltyBalance = 0;
+    active.loyaltyPointsToRedeem = 0;
+    this.persistActiveBill(); // the chosen customer survives a refresh straight away
     const oldLoyaltyInput=document.getElementById('pos-loyalty-points');if(oldLoyaltyInput)oldLoyaltyInput.value='0';
     const editBtn = document.getElementById('pos-edit-customer-btn');
     if (editBtn) editBtn.disabled = !value;
@@ -182,7 +571,7 @@ const POS = {
   async refreshLoyaltyInfo() {
     const host = document.getElementById('pos-loyalty-redemption');
     if (!host) return;
-    const selectedPoints = Math.max(0,Math.floor(Number(document.getElementById('pos-loyalty-points')?.value)||0));
+    const selectedPoints = Math.max(0,Math.floor(Number(document.getElementById('pos-loyalty-points')?.value ?? this.loyaltyPointsToRedeem)||0));
     if (!this.customerId) { host.innerHTML = ''; return; }
     try {
       if (Cloud.user && Cloud.client && Cloud.businessId) {
@@ -202,6 +591,9 @@ const POS = {
   updateLoyaltyRedemption() {
     const total=this.getTotals().total;
     const points=Math.max(0,Math.floor(Number(document.getElementById('pos-loyalty-points')?.value)||0));
+    this.loyaltyPointsToRedeem=points;
+    this.getActiveBill().loyaltyPointsToRedeem=points;
+    this.persistActiveBill();
     const settings=Storage.get('loyaltySettings')||{pointValue:0.5};
     const value=Math.round(points*Number(settings.pointValue||0.5)*100)/100;
     if(this.paymentMethod==='Split payment') { const upi=document.getElementById('split-upi'); if(upi) upi.value=Math.max(0,total-value).toFixed(2); }
@@ -217,11 +609,15 @@ const POS = {
 
   setPaymentMethod(value) {
     this.paymentMethod = value;
+    const active = this.getActiveBill();
+    active.paymentMethod = value;
+    this.persistActiveBill();
     const host = document.getElementById('pos-split-payment-fields');
     if (!host) return;
     if (value !== 'Split payment') { host.innerHTML = ''; return; }
     const total = this.getTotals().total;
-    host.innerHTML = `<div class="ops-form" style="margin-top:10px"><label>Cash amount<input id="split-cash" type="number" min="0" step="0.01" value="0.00"></label><label>UPI amount<input id="split-upi" type="number" min="0" step="0.01" value="${total.toFixed(2)}"></label><label>Card amount<input id="split-card" type="number" min="0" step="0.01" value="0.00"></label><label>Bank transfer amount<input id="split-bank" type="number" min="0" step="0.01" value="0.00"></label><p id="split-payment-total">Allocations must equal ${Utils.formatCurrency(total)}.</p></div>`;
+    const allocationAmount = method => active.paymentAllocations.find(allocation => allocation.method === method)?.amount;
+    host.innerHTML = `<div class="ops-form" style="margin-top:10px"><label>Cash amount<input id="split-cash" type="number" min="0" step="0.01" oninput="POS.savePaymentAllocations()" value="${allocationAmount('cash') ?? '0.00'}"></label><label>UPI amount<input id="split-upi" type="number" min="0" step="0.01" oninput="POS.savePaymentAllocations()" value="${allocationAmount('upi') ?? total.toFixed(2)}"></label><label>Card amount<input id="split-card" type="number" min="0" step="0.01" oninput="POS.savePaymentAllocations()" value="${allocationAmount('card') ?? '0.00'}"></label><label>Bank transfer amount<input id="split-bank" type="number" min="0" step="0.01" oninput="POS.savePaymentAllocations()" value="${allocationAmount('bank_transfer') ?? '0.00'}"></label><p id="split-payment-total">Allocations must equal ${Utils.formatCurrency(total)}.</p></div>`;
     this.updateLoyaltyRedemption();
   },
 
@@ -258,6 +654,8 @@ const POS = {
   },
 
   addProduct(productId) {
+    this.ensureBillSessions();
+    this.syncActiveBillFromState();
     const product = Storage.getById('products', productId);
     if (!product) return;
     const existing = this.cart.find(item => item.productId === productId);
@@ -309,11 +707,19 @@ const POS = {
     this.refreshCatalog();
   },
 
-  clearCart() {
-    if (!this.cart.length) return;
+  async clearCart() {
+    if (!this.cart.length) return false;
+    if (this.checkoutInProgress) {
+      Utils.toast('Wait for the current sale to finish before clearing the sale.', 'warning');
+      return false;
+    }
+    // F8 or the Clear button must never wipe a bill's items by accident.
+    if (!await Utils.confirm('Clear this sale?', `Remove all items from ${this.getActiveBill().label}? The bill itself stays open.`, { confirmLabel: 'Clear items' })) return false;
     this.cart = [];
+    this.getActiveBill().cart = [];
     this.renderCart();
     this.refreshCatalog();
+    return true;
   },
 
   refreshCatalog() {
@@ -338,6 +744,7 @@ const POS = {
   },
 
   renderCart() {
+    this.syncStateToActiveBill();
     const list = document.getElementById('pos-cart-items');
     const totalsElement = document.getElementById('pos-totals');
     if (!list || !totalsElement) return;
@@ -370,12 +777,38 @@ const POS = {
     if (countElement) countElement.textContent = count ? `(${count})` : '';
     if (checkout) checkout.disabled = count === 0;
     if (checkoutTotal) checkoutTotal.textContent = Utils.formatCurrency(totals.total);
+    const activeTab = document.querySelectorAll('.pos-bill-tab')[this.activeBillIndex];
+    const tabStatus = activeTab?.querySelector('.pos-bill-tab-select small');
+    if (tabStatus) tabStatus.textContent = count ? `${count} items` : 'Ready';
     if (this.paymentMethod === 'Split payment' && document.getElementById('split-upi')) this.updateLoyaltyRedemption();
     Icons.renderAll();
   },
 
+  // True only when the failure looks like a connectivity problem (the existing offline queue applies).
+  // A rejection from the server (stock, permission, validation...) is a real failure: keep the bill open.
+  isOfflineLike(error) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+    const message = String(error?.message || error || '');
+    return !error?.code && /failed to fetch|networkerror|network request failed|load failed|timeout|timed out|offline|connection|fetch/i.test(message);
+  },
+
   async completeSale() {
     if (!this.cart.length || this.checkoutInProgress) return;
+    // Lock at once (before any await): repeated clicks / F4 can never start a second sale for the same bill.
+    this.checkoutInProgress = true;
+    const lockButton = typeof document !== 'undefined' ? document.getElementById('pos-checkout') : null;
+    if (lockButton) { lockButton.disabled = true; lockButton.setAttribute('aria-busy', 'true'); }
+    try {
+      await this._runCompleteSale();
+    } finally {
+      this.checkoutInProgress = false;
+      const button = typeof document !== 'undefined' ? document.getElementById('pos-checkout') : null;
+      if (button) { button.removeAttribute('aria-busy'); button.disabled = this.cart.length === 0; }
+    }
+  },
+
+  async _runCompleteSale() {
+    const completedBillId = this.getActiveBill().id;
     const validation = EasyBillDomain.validateCart(this.cart, id => Storage.getById('products', id));
     if (!validation.valid) {
       Utils.toast(validation.message, 'error');
@@ -418,7 +851,6 @@ const POS = {
     };
 
     const checkout = document.getElementById('pos-checkout');
-    this.checkoutInProgress = true;
     if (checkout) {
       checkout.disabled = true;
       checkout.setAttribute('aria-busy', 'true');
@@ -436,7 +868,7 @@ const POS = {
       }
     } catch (error) {
       console.error('POS checkout error:', error);
-      if (Cloud.user && Storage.isAvailable()) {
+      if (Cloud.user && Storage.isAvailable() && this.isOfflineLike(error)) {
         // Keep a durable pending copy with a stable transaction UUID. A retry must reuse this ID.
         const pending = { ...invoice, status: 'offline-pending', syncStatus: 'pending', createdAt: new Date().toISOString(), syncError: String(error.message || 'Network unavailable') };
         const existing = Storage.getAll('invoices');
@@ -453,22 +885,24 @@ const POS = {
         return;
       }
     } finally {
-      this.checkoutInProgress = false;
       if (checkout) {
         checkout.removeAttribute('aria-busy');
         checkout.disabled = this.cart.length === 0;
       }
     }
 
+    // The sale is safely saved: close this bill and return to Open bills for the next customer. This happens
+    // first so that a problem in the loyalty bookkeeping below can never leave a paid bill open (and payable twice).
+    this.completeBill(completedBillId);
     if (!Cloud.user && window.Operations && customer) { Operations.recordLocalLoyaltyRedemption(savedInvoice); Operations.awardLocalLoyalty(savedInvoice); }
-    this.loyaltyPointsToRedeem=0;
-    const redeemedInput=document.getElementById('pos-loyalty-points');if(redeemedInput)redeemedInput.value='0';
-    this.cart = [];
-    this.renderCart();
-    this.refreshCatalog();
     Utils.toast(pendingOffline ? `Sale ${savedInvoice.invoiceNumber} saved offline; awaiting server confirmation.` : `Sale ${savedInvoice.invoiceNumber} completed`, pendingOffline ? 'warning' : 'success');
-    this.refreshLoyaltyInfo();
-    ExportModule.showPreview(savedInvoice, customer, Storage.get('settings') || {});
+    try {
+      ExportModule.showPreview(savedInvoice, customer, Storage.get('settings') || {});
+    } catch (error) {
+      // The sale itself is already saved; never create another one. The invoice stays in Sales Reports.
+      console.error('Invoice preview failed:', error);
+      Utils.toast(`Sale ${savedInvoice.invoiceNumber} is saved. Open it from Sales Reports to download the invoice.`, 'warning');
+    }
   },
 
   async openScanner() {
@@ -563,6 +997,7 @@ const POS = {
               <div class="receipt-title">${Utils.escapeHtml(settings.companyName || 'EASYBILL STORE')}</div>
               ${settings.address ? `<div style="font-size: 11px;">${Utils.escapeHtml(settings.address)}</div>` : ''}
               ${settings.phone ? `<div style="font-size: 11px;">Ph: ${Utils.escapeHtml(settings.phone)}</div>` : ''}
+              ${settings.email ? `<div style="font-size: 11px;">Email: ${Utils.escapeHtml(settings.email)}</div>` : ''}
               ${settings.gstin ? `<div style="font-size: 11px;">GSTIN: ${Utils.escapeHtml(settings.gstin)}</div>` : ''}
             </div>
 
@@ -605,8 +1040,9 @@ const POS = {
             </div>
 
             <div class="receipt-footer">
-              <p>*** Thank You for Shopping! ***</p>
-              <p>Visit Again</p>
+              <p>Thank you for your visit</p>
+              <p>We value your business</p>
+              <p>Visit again</p>
             </div>
           </div>
         </div>
@@ -627,7 +1063,23 @@ const POS = {
 // Handle Keyboard Shortcuts for POS
 document.addEventListener('keydown', (e) => {
   if (App.currentView !== 'pos') return;
-  
+
+  if (e.key === 'Escape') {
+    e.preventDefault(); // keep the browser / full-screen API from reacting to Esc inside POS
+    const openDialog = document.querySelector('.modal-overlay.active');
+    if (openDialog) {
+      // A dialog is open: Esc only closes the invoice preview / scanner. Confirm dialogs and the command
+      // center keep their own handling. POS itself stays open and nothing is cancelled.
+      if (openDialog.id === 'modal-overlay') {
+        if (POS.scannerStream || POS.scannerFrame) POS.closeScanner();
+        else openDialog.classList.remove('active');
+      }
+      return;
+    }
+    POS.handleEscape(); // terminal -> Open bills, Open bills -> leave POS; refuses safely while a payment is being saved
+    return;
+  }
+
   if (e.key === 'F2') {
     e.preventDefault();
     const barcodeInput = document.getElementById('pos-barcode-input');
