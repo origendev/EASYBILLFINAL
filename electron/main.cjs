@@ -101,7 +101,7 @@ async function createWindow() {
     minWidth: 1024,
     minHeight: 680,
     show: false,
-    backgroundColor: '#EDF2E6',
+    backgroundColor: '#F0F4FA',
     icon: path.join(APP_ROOT, 'css', 'easybill-logo.ico'),
     autoHideMenuBar: true,
 
