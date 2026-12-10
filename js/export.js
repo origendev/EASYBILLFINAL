@@ -26,7 +26,7 @@ const ExportModule = {
             <i data-lucide="x"></i>
           </button>
         </div>
-        <div class="modal-body" style="padding: 16px; background: #EDF2E6; max-height: 65vh; overflow-y: auto;">
+        <div class="modal-body" style="padding: 16px; background: #F0F4FA; max-height: 65vh; overflow-y: auto;">
           <div class="eb-sheet">${html}</div>
         </div>
         <div class="modal-footer" style="flex-wrap: wrap;">
@@ -190,8 +190,8 @@ const ExportModule = {
             body { font-family: 'Calibri', Arial, sans-serif; font-size: 12pt; color: #333; }
             table { border-collapse: collapse; width: 100%; }
             th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-            th { background-color: #687C3E; color: white; }
-            h1, h2, h3, h4 { color: #687C3E; }
+            th { background-color: #165DFF; color: white; }
+            h1, h2, h3, h4 { color: #165DFF; }
             .text-right { text-align: right; }
           </style>
         </head>

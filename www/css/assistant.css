@@ -107,7 +107,7 @@ body.eb-ai-on-page .eb-ai-widget { display: none !important; }
 .eb-ai-send svg { width: 18px; height: 18px; }
 .eb-ai-send:hover:not(:disabled) { background: var(--jade-deep); }
 .is-loading .eb-ai-input { background: #F6F8F2; }
-.eb-ai-send:disabled { background: #E4E8DE; color: #7C8777; cursor: not-allowed; }
+.eb-ai-send:disabled { background: #E4E9F2; color: #64748B; cursor: not-allowed; }
 .eb-ai-send:focus-visible { outline: 2px solid var(--jade-primary); outline-offset: 2px; }
 
 /* ---- Dedicated page ---- */

@@ -249,7 +249,7 @@ const SuperAdmin = {
   },
   renderReportCharts(s) {
     const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-    const text = css('--text-secondary') || '#46553F', grid = css('--border') || '#D6DECB';
+    const text = css('--text-secondary') || '#475569', grid = css('--border') || '#D6DFED';
     const compact = v => '₹' + new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 }).format(v);
     const axis = { border: { display: false }, grid: { color: grid, drawTicks: false }, ticks: { color: text, font: { size: 11 } } };
     const xAxis = { ...axis, grid: { display: false }, ticks: { ...axis.ticks, maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } };
@@ -257,11 +257,11 @@ const SuperAdmin = {
     const legend = (position = 'top') => ({ position, align: position === 'top' ? 'end' : 'center', labels: { color: text, usePointStyle: true, pointStyle: 'circle', padding: 14, font: { size: 11, weight: '600' } } });
     const base = { maintainAspectRatio: false, animation: { duration: 600, easing: 'easeOutQuart' } };
     const S = s.series, labels = S.labels, sum = a => a.reduce((n, v) => n + v, 0);
-    const colors = { active: '#3F542B', trial: '#2da394', grace: '#e9aa38', expired: '#ed7052', unsubscribed: '#a4ad9a', suspended: '#8b6bc1', unknown: '#8b9a82' };
+    const colors = { active: '#165DFF', trial: '#2da394', grace: '#e9aa38', expired: '#ed7052', unsubscribed: '#A4AFC0', suspended: '#8b6bc1', unknown: '#8394AE' };
 
     this.makeChart('sa-revenue-chart', {
       type: 'bar',
-      data: { labels, datasets: [{ label: 'Revenue', data: S.revenue, backgroundColor: 'rgba(104, 124, 62, 0.92)', borderColor: '#3F542B', borderWidth: 1, borderRadius: 5, maxBarThickness: 30 }] },
+      data: { labels, datasets: [{ label: 'Revenue', data: S.revenue, backgroundColor: 'rgba(22, 93, 255, 0.92)', borderColor: '#165DFF', borderWidth: 1, borderRadius: 5, maxBarThickness: 30 }] },
       options: { ...base, interaction: { mode: 'index', intersect: false }, plugins: { legend: legend(), tooltip: { ...tooltip, callbacks: { label: c => ` Revenue: ${this.money(c.raw)}` } } }, scales: { x: xAxis, y: { ...axis, beginAtZero: true, ticks: { ...axis.ticks, callback: compact } } } }
     }, sum(S.revenue) > 0 ? '' : 'No revenue recorded in this period.');
 
@@ -282,7 +282,7 @@ const SuperAdmin = {
     const plans = s.planDistribution, planTotal = sum(plans.map(p => p.count));
     this.makeChart('sa-plan-chart', {
       type: 'bar',
-      data: { labels: plans.map(p => p.label), datasets: [{ label: 'Businesses', data: plans.map(p => p.count), backgroundColor: 'rgba(63, 84, 43, 0.92)', borderColor: '#3F542B', borderWidth: 1, borderRadius: 5, maxBarThickness: 26 }] },
+      data: { labels: plans.map(p => p.label), datasets: [{ label: 'Businesses', data: plans.map(p => p.count), backgroundColor: 'rgba(22, 93, 255, 0.92)', borderColor: '#165DFF', borderWidth: 1, borderRadius: 5, maxBarThickness: 26 }] },
       options: { ...base, indexAxis: 'y', plugins: { legend: { display: false }, tooltip: { ...tooltip, callbacks: { label: c => ` ${c.raw} business${c.raw === 1 ? '' : 'es'} (${Math.round((c.raw / planTotal) * 100)}%)` } } },
         scales: { x: { ...axis, beginAtZero: true, ticks: { ...axis.ticks, precision: 0 } }, y: { ...axis, grid: { display: false } } } }
     }, planTotal > 0 ? '' : 'No businesses have a subscription plan yet.');
@@ -290,7 +290,7 @@ const SuperAdmin = {
     this.makeChart('sa-trend-chart', {
       type: 'bar',
       data: { labels, datasets: [
-        { type: 'line', label: 'Cumulative revenue', data: S.cumulative, yAxisID: 'y1', borderColor: '#3F542B', backgroundColor: '#3F542B', tension: 0.25, pointRadius: 2, borderWidth: 2.5, order: 1 },
+        { type: 'line', label: 'Cumulative revenue', data: S.cumulative, yAxisID: 'y1', borderColor: '#165DFF', backgroundColor: '#165DFF', tension: 0.25, pointRadius: 2, borderWidth: 2.5, order: 1 },
         { type: 'bar', label: 'Payments received', data: S.payments, yAxisID: 'y', backgroundColor: 'rgba(45, 163, 148, 0.88)', borderColor: '#2da394', borderWidth: 1, borderRadius: 5, maxBarThickness: 26, order: 2 }
       ] },
       options: { ...base, interaction: { mode: 'index', intersect: false }, plugins: { legend: legend(), tooltip: { ...tooltip, callbacks: { label: c => c.dataset.yAxisID === 'y1' ? ` Cumulative revenue: ${this.money(c.raw)}` : ` Payments received: ${c.raw}` } } },

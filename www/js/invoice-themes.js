@@ -15,7 +15,7 @@ const InvoiceThemes = {
     COLORS: [
         { name: 'Jade green', hex: '#687C3E' },
         { name: 'Olive green', hex: '#596b22' },
-        { name: 'Blue',        hex: '#1d4ed8' },
+        { name: 'Blue',        hex: '#165DFF' },
         { name: 'Purple',      hex: '#6d28d9' },
         { name: 'Grey',        hex: '#4b5563' },
         { name: 'Green',       hex: '#15803d' }
@@ -27,7 +27,7 @@ const InvoiceThemes = {
     /* ---------------- preferences ---------------- */
     defaults() {
         return {
-        invoice: { layout: 'professional', color: '#687C3E', footer: this.DEFAULT_FOOTER, terms: '',
+        invoice: { layout: 'professional', color: '#165DFF', footer: this.DEFAULT_FOOTER, terms: '',
             showLogo: true, showBizDetails: true, showSignature: true, showFooter: true, footerAlign: 'center', footerSize: 'medium' },
         thermal: { layout: 'classic', width: 80, footer: this.DEFAULT_FOOTER }
         };
@@ -71,7 +71,7 @@ const InvoiceThemes = {
     /* ---------------- A4 invoice ---------------- */
     CSS: `
         .eb-invoice, .eb-invoice * { box-sizing: border-box; }
-        .eb-invoice { width: 718px; margin: 0 auto; background: #fff; color: #262925; --ink: #262925; --muted: #6b6f66; --line: #e3e6da;
+        .eb-invoice { width: 718px; margin: 0 auto; background: #fff; color: #101828; --ink: #101828; --muted: #64748B; --line: #E2E8F0;
         font-family: 'Inter', Arial, Helvetica, sans-serif; font-size: 11px; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .eb-invoice.lay-landscape { width: 1047px; }
         .eb-invoice h1, .eb-invoice h2 { margin: 0; }
@@ -91,9 +91,9 @@ const InvoiceThemes = {
         .eb-invoice .eb-kv > span:first-child { color: var(--muted); }
         .eb-invoice .eb-kv > span:last-child { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
         .eb-invoice .eb-pill { display: inline-block; padding: 1px 9px; border-radius: 99px; font-size: 9px; font-weight: 800; letter-spacing: 0.8px; border: 1px solid transparent; }
-        .eb-invoice .eb-pill.paid { background: #e4efcf; color: #44531a; border-color: #c5d8a0; }
+        .eb-invoice .eb-pill.paid { background: #E8F0FF; color: #1248C5; border-color: #C5D8FF; }
         .eb-invoice .eb-pill.partial { background: #fdf0d5; color: #8a5a0a; border-color: #f0d9a3; }
-        .eb-invoice .eb-pill.pending { background: #eeeeea; color: #4d504a; border-color: #d9dbd3; }
+        .eb-invoice .eb-pill.pending { background: #eeeeea; color: #475569; border-color: #D9E1EC; }
         .eb-invoice .eb-parties { display: flex; gap: 14px; margin: 16px 0 18px; }
         .eb-invoice .eb-panel { flex: 1 1 0; min-width: 0; border: 1px solid var(--line); border-left: 3px solid var(--c); background: #fafbf8; border-radius: 4px; padding: 10px 12px; }
 
@@ -124,7 +124,7 @@ const InvoiceThemes = {
         .eb-invoice .eb-sign-for { font-size: 9.5px; color: var(--muted); margin-bottom: 40px; overflow-wrap: anywhere; }
         .eb-invoice .eb-sign-line { border-top: 1px solid var(--ink); padding-top: 4px; font-size: 10px; font-weight: 600; }
         .eb-invoice .eb-footmsg { margin-top: 14px; font-weight: 600; color: var(--cd); white-space: pre-line; overflow-wrap: anywhere; line-height: 1.5; }
-        .eb-invoice .eb-brandline { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); text-align: center; font-size: 8.5px; letter-spacing: 0.5px; color: #9a9d94; }
+        .eb-invoice .eb-brandline { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); text-align: center; font-size: 8.5px; letter-spacing: 0.5px; color: #94A3B8; }
 
         /* Layout 1 — Professional */
         .eb-invoice.lay-professional .eb-accent { height: 5px; background: var(--c); border-radius: 2px; margin-bottom: 18px; }
@@ -567,16 +567,16 @@ const InvoiceThemes = {
             .ebs-controls { flex: 1 1 340px; min-width: 300px; }
             .ebs-previewcol { flex: 1 1 360px; min-width: 300px; }
             .ebs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-            .ebs-opt { text-align: left; padding: 10px 12px; border: 1.5px solid var(--border, #D6DECB); border-radius: 8px; background: transparent; color: inherit; cursor: pointer; font: inherit; display: flex; flex-direction: column; gap: 2px; }
+            .ebs-opt { text-align: left; padding: 10px 12px; border: 1.5px solid var(--border, #D6DFED); border-radius: 8px; background: transparent; color: inherit; cursor: pointer; font: inherit; display: flex; flex-direction: column; gap: 2px; }
             .ebs-opt small { opacity: .65; font-size: 11px; line-height: 1.3; }
-            .ebs-opt.on { border-color: var(--jade-primary, #687C3E); background: var(--jade-tint, #F5F8F1); box-shadow: 0 0 0 2px rgba(104,124,62,.28); }
+            .ebs-opt.on { border-color: var(--jade-primary, #165DFF); background: var(--jade-tint, #F5F8FF); box-shadow: 0 0 0 2px rgba(22,93,255,.28); }
             .ebs-swatches { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
             .ebs-sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); cursor: pointer; padding: 0; position: relative; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: #555; background: conic-gradient(#e11d48, #f59e0b, #16a34a, #0ea5e9, #7c3aed, #e11d48); overflow: hidden; }
-            .ebs-sw.on { box-shadow: 0 0 0 2.5px #262925; }
+            .ebs-sw.on { box-shadow: 0 0 0 2.5px #101828; }
             .ebs-custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
             .ebs-checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
             .ebs-chk { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
-            .ebs-preview { background: var(--jade-light, #EDF2E6); border-radius: 8px; padding: 12px; overflow: auto; max-height: 640px; }
+            .ebs-preview { background: var(--jade-light, #F0F4FA); border-radius: 8px; padding: 12px; overflow: auto; max-height: 640px; }
             .ebs-hint { font-weight: 400; opacity: .6; font-size: 11px; }
         </style>
         <div class="card" id="ebs-card" style="margin-bottom: 24px;">

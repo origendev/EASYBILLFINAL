@@ -1,5 +1,5 @@
 /* ============================================
-  EASYBILL — Green and white design system
+  EASYBILL — Midnight and Blue design system
   ============================================ */
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap');
@@ -25,19 +25,19 @@
 
 /* ---- CSS Variables (Premium Retail Pro: emerald green and white) ---- */
 :root {
-  /* ===== EasyBILL Jade brand palette — the ONLY place the brand colours are defined ===== */
-  --jade-deep: #3F542B;        /* sidebar, dark navigation, hover on primary actions */
-  --jade-primary: #687C3E;     /* header, primary buttons, branding, key numbers */
-  --jade-soft: #A7B58A;        /* secondary borders, icon backgrounds, highlights */
-  --jade-light: #EDF2E6;       /* page background, subtle sections */
-  --jade-ink: #263126;         /* headings, labels, body text */
-  --jade-pressed: #33451F;     /* pressed / active state of primary actions */
-  --jade-tint: #F5F8F1;        /* very subtle selected / hover surfaces */
-  --jade-line: #D6DECB;        /* muted green-grey borders */
-  --jade-primary-rgb: 104, 124, 62;
-  --jade-deep-rgb: 63, 84, 43;
-  --jade-soft-rgb: 167, 181, 138;
-  --success-rgb: 47, 125, 59;
+  /* ===== EasyBILL Midnight and Blue brand palette (legacy token names retained) ===== */
+  --jade-deep: #0B1220;        /* sidebar and top header */
+  --jade-primary: #165DFF;     /* primary buttons, branding, key numbers */
+  --jade-soft: #A8C4FF;        /* secondary borders, icon backgrounds, highlights */
+  --jade-light: #F0F4FA;       /* page background, subtle sections */
+  --jade-ink: #101828;         /* headings, labels, body text */
+  --jade-pressed: #1248C5;     /* pressed / active state of primary actions */
+  --jade-tint: #F5F8FF;        /* very subtle selected / hover surfaces */
+  --jade-line: #D6DFED;        /* cool blue-grey borders */
+  --jade-primary-rgb: 22, 93, 255;
+  --jade-deep-rgb: 11, 18, 32;
+  --jade-soft-rgb: 168, 196, 255;
+  --success-rgb: 22, 93, 255;
   --surface: var(--jade-tint);  /* used with fallbacks by Operations / shift panels */
 
   /* Colors */
@@ -49,31 +49,31 @@
   --bg-glass-hover: var(--jade-tint);
   --bg-input: #ffffff;
   --bg-sidebar: var(--jade-deep);
-  --bg-modal-overlay: rgba(38, 49, 38, 0.58);
+  --bg-modal-overlay: rgba(16, 24, 40, 0.58);
 
   --sidebar-text: #ffffff;
-  --sidebar-text-soft: #E4EBD8;
+  --sidebar-text-soft: #E2E8F0;
   --sidebar-text-muted: var(--jade-soft);
   --sidebar-active-bg: rgba(var(--jade-primary-rgb), 0.12);
   --sidebar-active-border: var(--jade-soft);
 
   --accent: var(--jade-primary);
-  --accent-light: #7F9355;
-  --accent-dark: var(--jade-deep);
+  --accent-light: #165DFF;
+  --accent-dark: var(--jade-pressed);
   --accent-glow: rgba(var(--jade-primary-rgb), 0.24);
   --accent-gradient: linear-gradient(var(--jade-primary), var(--jade-primary));
-  --accent-gradient-hover: linear-gradient(var(--jade-deep), var(--jade-deep));
+  --accent-gradient-hover: linear-gradient(var(--jade-pressed), var(--jade-pressed));
 
   --text-primary: var(--jade-ink);
-  --text-secondary: #46553F;
-  --text-muted: #5E6C58;
-  --text-accent: #566A30;   /* darker Primary Jade for small text: 5.3:1 on Light Jade */
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --text-accent: #1248C5;   /* darker Blue for small text */
 
   --border: var(--jade-line);
-  --border-hover: #BCC8AB;
+  --border-hover: #BBCBE6;
   --border-accent: var(--jade-soft);
 
-  --success: #2F7D3B;
+  --success: #165DFF;
   --success-bg: rgba(var(--success-rgb), 0.11);
   --warning: #d97706;
   --warning-bg: rgba(217, 119, 6, 0.1);
@@ -496,7 +496,7 @@ kbd { padding: 3px 7px; border: 1px solid var(--border-hover); border-bottom-wid
 }
 
 .stat-card-icon.teal { background: rgba(var(--jade-primary-rgb), 0.12); color: var(--accent); }
-.stat-card-icon.blue { background: rgba(var(--jade-soft-rgb), 0.28); color: var(--jade-deep); }
+.stat-card-icon.blue { background: rgba(var(--jade-soft-rgb), 0.28); color: var(--jade-primary); }
 .stat-card-icon.green { background: var(--success-bg); color: var(--success); }
 .stat-card-icon.orange { background: rgba(245, 158, 11, 0.1); color: #f59e0b; }
 .stat-card-icon.red { background: rgba(239, 68, 68, 0.1); color: #ef4444; }
@@ -1548,7 +1548,7 @@ select.form-control {
   border-bottom-color: var(--bg-secondary);
   background: var(--bg-secondary);
   color: var(--text-primary);
-  box-shadow: 0 -2px 8px rgba(20, 30, 20, .04);
+  box-shadow: 0 -2px 8px rgba(20, 30, 48, .04);
 }
 
 .pos-bill-tab-select {
@@ -1582,7 +1582,7 @@ select.form-control {
 }
 
 .pos-bill-tab-close:hover {
-  background: rgba(40, 50, 35, .1);
+  background: rgba(40, 50, 70, .1);
 }
 
 .pos-bill-tab-close svg {
@@ -1690,14 +1690,14 @@ select.form-control {
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--bg-secondary);
-  box-shadow: 0 2px 8px rgba(26, 35, 20, .05);
+  box-shadow: 0 2px 8px rgba(26, 35, 55, .05);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
 }
 
 .pos-bill-card:hover {
   transform: translateY(-2px);
   border-color: var(--accent);
-  box-shadow: 0 6px 16px rgba(26, 35, 20, .1);
+  box-shadow: 0 6px 16px rgba(26, 35, 55, .1);
 }
 
 .pos-bill-card-open {
@@ -1942,7 +1942,7 @@ select.form-control {
 .pos-product-tile:hover {
   transform: translateY(-2px);
   border-color: var(--jade-soft);
-  box-shadow: 0 5px 14px rgba(22, 47, 39, 0.09);
+  box-shadow: 0 5px 14px rgba(22, 47, 89, 0.09);
 }
 
 .pos-product-image {
@@ -2407,19 +2407,19 @@ select.form-control {
   margin-top: 18px;
   border: 0;
   background: none;
-  color: #687C3E;
+  color: #165DFF;
   font: inherit;
   font-size: 11px;
   cursor: pointer;
   text-decoration: underline;
-  text-decoration-color: rgba(120, 201, 154, 0.65);
+  text-decoration-color: rgba(120, 164, 255, 0.65);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   transition: color 0.2s ease;
 }
 
 .auth-switch:hover {
-  color: #9BE0B5;
+  color: #A8C4FF;
 }
 
 .auth-message-error {
@@ -3048,7 +3048,7 @@ svg.lucide {
 .return-status-action { display: block; margin-top: 6px; padding: 5px 8px; font-size: 11px; }
 .return-status-action.is-loading::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: returnActionSpin .7s linear infinite; }
 .return-inline-error { display: block; margin-top: 6px; font-size: 11px; line-height: 1.35; color: var(--danger); }
-.return-inline-success { display: block; margin-top: 6px; font-size: 11px; line-height: 1.35; color: var(--success, #16a34a); }
+.return-inline-success { display: block; margin-top: 6px; font-size: 11px; line-height: 1.35; color: var(--success, #165DFF); }
 @keyframes returnActionSpin { to { transform: rotate(360deg); } }
 .return-created-heading,.return-created-at { min-width: 170px; text-align: left !important; white-space: nowrap; }
 .supplier-link { border: 0; padding: 0; background: transparent; color: var(--accent); font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
@@ -3202,7 +3202,7 @@ svg.lucide {
   background: #ffffff;
   border: 1px solid var(--border);
   border-radius: 17px;
-  box-shadow: 0 7px 18px rgba(34, 53, 25, 0.045);
+  box-shadow: 0 7px 18px rgba(34, 53, 85, 0.045);
   padding: 18px;
   overflow: hidden;
   transition: box-shadow 160ms ease, border-color 160ms ease;
@@ -3214,7 +3214,7 @@ svg.lucide {
 #view-reports .report-panel:hover,
 #reports-page .report-panel:hover {
   border-color: var(--jade-soft);
-  box-shadow: 0 9px 22px rgba(34, 53, 25, 0.07);
+  box-shadow: 0 9px 22px rgba(34, 53, 85, 0.07);
 }
 #view-reports .report-panel .chart-card-header,
 #reports-page .report-panel .chart-card-header {
@@ -3372,21 +3372,19 @@ svg.lucide {
 }
 
 /* =====================================================================
-   EasyBILL Jade theme layer — navigation, header and shared interactive states.
+   EasyBILL Midnight and Blue theme layer — navigation, header and shared interactive states.
    Visual only. Colours come from the --jade-* tokens at the top of this file; the
    active nav item is still driven by the existing `.nav-item.active` class.
-   Measured contrast (WCAG): white on Deep Jade 8.4:1, white on Primary Jade 4.6:1,
-   Deep Jade on Light Jade 7.3:1, Dark Text on white 13.6:1 / on Light Jade 11.9:1,
-   section labels on Deep Jade 4.7:1, muted text on white 5.6:1.
+   Midnight navigation, Blue actions and cool neutral surfaces.
    ===================================================================== */
 :root {
   --nav-text: #ffffff;
-  --nav-text-soft: #E8EEDD;
-  --nav-text-muted: #BCC8A2;            /* lightened Soft Jade: 4.7:1 on Deep Jade for small section labels */
+  --nav-text-soft: #E2E8F0;
+  --nav-text-muted: #B7C8E4;            /* muted navigation labels */
   --nav-line: rgba(255, 255, 255, 0.16);
 }
 
-/* ---- Sidebar: Deep Jade ---- */
+/* ---- Sidebar: Midnight ---- */
 .sidebar {
   background: var(--jade-deep);
   border-right: 0;
@@ -3409,16 +3407,16 @@ svg.lucide {
 .nav-item:hover i,
 .nav-item:hover svg.lucide { opacity: 1; }
 
-/* Only the selected item is a light surface with Deep Jade text and icon */
+/* Only the selected item is a light surface with Blue text and icon */
 .sidebar .nav-item.active {
-  background: var(--jade-light);
-  border: 1px solid var(--jade-light);
-  color: var(--jade-deep);
+  background: #E8F0FF;
+  border: 1px solid #E8F0FF;
+  color: var(--jade-primary);
   font-weight: 600;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
 }
 .sidebar .nav-item.active i,
-.sidebar .nav-item.active svg.lucide { color: var(--jade-deep); opacity: 1; }
+.sidebar .nav-item.active svg.lucide { color: var(--jade-primary); opacity: 1; }
 .sidebar .nav-item.active::before { display: none; }
 
 .nav-item:focus-visible { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85); }
@@ -3428,9 +3426,9 @@ svg.lucide {
 .sidebar-account-action { color: var(--nav-text-soft); }
 .sidebar-account-action:hover { color: #ffffff; }
 
-/* ---- Top header: Primary Jade ---- */
+/* ---- Top header: Midnight ---- */
 .page-header {
-  background: var(--jade-primary);
+  background: var(--jade-deep);
   border-bottom: 1px solid var(--nav-line);
   backdrop-filter: none;
 }
@@ -3442,7 +3440,7 @@ svg.lucide {
   color: #ffffff;
 }
 .header-status:hover { background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.7); color: #ffffff; }
-/* A Primary Jade button would vanish on a Primary Jade header, so header actions are light surfaces */
+/* Header actions retain their light surfaces on Midnight */
 .page-header .btn-primary {
   background: #ffffff;
   border-color: #ffffff;
@@ -3453,7 +3451,7 @@ svg.lucide {
 .page-header .btn:focus-visible,
 .header-status:focus-visible { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9); }
 
-.page-header .status-dot { background: #C9F2A5; box-shadow: 0 0 8px rgba(201, 242, 165, 0.8); }
+.page-header .status-dot { background: #165DFF; box-shadow: 0 0 8px rgba(22, 93, 255, 0.8); }
 .page-header .header-status.is-warning .status-dot { background: #FBBF24; box-shadow: 0 0 8px rgba(251, 191, 36, 0.8); }
 
 /* Mobile: keep the (fixed) menu button from sitting on top of the page title */
@@ -3477,11 +3475,11 @@ svg.lucide {
 .btn-primary { color: #ffffff; }
 .btn-primary:hover { background: var(--accent-gradient-hover); color: #ffffff; }
 .btn-primary:active { background: var(--jade-pressed); }
-.btn-secondary { background: var(--jade-light); color: var(--jade-deep); border: 1px solid var(--jade-soft); }
-.btn-secondary:hover { background: #ffffff; border-color: var(--jade-primary); color: var(--jade-deep); }
-.btn-secondary:active { background: var(--jade-light); border-color: var(--jade-deep); }
-.btn-ghost { color: var(--jade-deep); }
-.btn-ghost:hover { background: rgba(var(--jade-primary-rgb), 0.12); color: var(--jade-deep); }
+.btn-secondary { background: var(--jade-light); color: var(--text-accent); border: 1px solid var(--jade-soft); }
+.btn-secondary:hover { background: #ffffff; border-color: var(--jade-primary); color: var(--text-accent); }
+.btn-secondary:active { background: var(--jade-light); border-color: var(--text-accent); }
+.btn-ghost { color: var(--text-accent); }
+.btn-ghost:hover { background: rgba(var(--jade-primary-rgb), 0.12); color: var(--text-accent); }
 /* Destructive actions stay red so they never read as normal "go" buttons */
 .btn-danger { background: rgba(220, 38, 38, 0.08); color: #b91c1c; border: 1px solid rgba(220, 38, 38, 0.32); }
 .btn-danger:hover { background: #dc2626; border-color: #dc2626; color: #ffffff; }
@@ -3490,9 +3488,9 @@ svg.lucide {
 .btn:disabled,
 .btn[disabled],
 .btn[aria-disabled="true"] {
-  background: #E4E8DE;
-  border-color: #D3D9CA;
-  color: #7C8777;
+  background: #E4E9F2;
+  border-color: #D3DCEB;
+  color: #64748B;
   box-shadow: none;
   transform: none;
   cursor: not-allowed;
@@ -3508,7 +3506,7 @@ input[type="radio"],
 input[type="range"],
 progress { accent-color: var(--jade-primary); }
 input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] { color-scheme: light; accent-color: var(--jade-primary); }
-.form-control:disabled, select:disabled, textarea:disabled, input:disabled { background: #F1F4EC; color: #7C8777; cursor: not-allowed; }
+.form-control:disabled, select:disabled, textarea:disabled, input:disabled { background: #F1F5F9; color: #64748B; cursor: not-allowed; }
 ::selection { background: rgba(var(--jade-soft-rgb), 0.55); color: var(--jade-ink); }
 option:checked { background: var(--jade-light); color: var(--jade-ink); }
 .form-control.is-invalid { border-color: var(--danger); }
@@ -3697,7 +3695,7 @@ body.pos-fullscreen .main-content::after { left: 0; }
   border-radius: 14px;
   background: #ffffff;
   color: var(--jade-ink);
-  box-shadow: 0 14px 40px rgba(38, 49, 38, 0.2);
+  box-shadow: 0 14px 40px rgba(16, 24, 40, 0.2);
   animation: notificationDrop 0.18s ease-out;
 }
 
@@ -3868,10 +3866,10 @@ body.pos-fullscreen .main-content::after { left: 0; }
     overflow-y: auto;
     z-index: 9999;
     background: #fff;
-    border: 1px solid #e2e9dc;
+    border: 1px solid #E2E8F0;
     border-radius: 16px;
-    box-shadow: 0 14px 40px rgba(32, 55, 25, 0.18);
-    color: #263626;
+    box-shadow: 0 14px 40px rgba(32, 55, 95, 0.18);
+    color: #101828;
 }
 
 .notification-panel[hidden] {
@@ -3883,7 +3881,7 @@ body.pos-fullscreen .main-content::after { left: 0; }
     align-items: flex-start;
     gap: 12px;
     padding: 15px 17px;
-    border-bottom: 1px solid #edf1e9;
+    border-bottom: 1px solid #EDF2F8;
     transition: background 0.2s ease;
 }
 
@@ -3892,8 +3890,8 @@ body.pos-fullscreen .main-content::after { left: 0; }
 }
 
 .notification-item.unread {
-    background: #f1f7ec;
-    border-left: 3px solid #687c3e;
+    background: #EFF5FF;
+    border-left: 3px solid #165DFF;
 }
 
 .notification-item-content {
@@ -3904,20 +3902,20 @@ body.pos-fullscreen .main-content::after { left: 0; }
 .notification-item-content strong {
     display: block;
     margin-bottom: 5px;
-    color: #263626;
+    color: #101828;
     font-size: 11px;
     font-weight: 700;
 }
 
 .notification-item-content p {
     margin: 0 0 7px;
-    color: #64715e;
+    color: #64748B;
     font-size: 10px;
     line-height: 1.55;
 }
 
 .notification-item-content small {
-    color: #929b8b;
+    color: #94A3B8;
     font-size: 10px;
 }
 
@@ -3925,8 +3923,8 @@ body.pos-fullscreen .main-content::after { left: 0; }
     flex-shrink: 0;
     padding: 4px 8px;
     border-radius: 20px;
-    background: #edf3e7;
-    color: #536b36;
+    background: #E8F0FF;
+    color: #1248C5;
     font-size: 10px;
     font-weight: 700;
     text-transform: capitalize;
@@ -3939,20 +3937,20 @@ body.pos-fullscreen .main-content::after { left: 0; }
 .notification-empty {
     padding: 34px 18px;
     text-align: center;
-    color: #65715e;
+    color: #64748B;
 }
 
 .notification-empty svg {
     width: 32px;
     height: 32px;
     margin-bottom: 12px;
-    color: #8b9c70;
+    color: #7895C4;
 }
 
 .notification-empty strong {
     display: block;
     margin-bottom: 7px;
-    color: #34452d;
+    color: #334155;
     font-size: 12px;
 }
 
@@ -3964,14 +3962,14 @@ body.pos-fullscreen .main-content::after { left: 0; }
 #mark-all-read {
     border: 0;
     background: transparent;
-    color: #60783e;
+    color: #165DFF;
     font-size: 11px;
     font-weight: 700;
     cursor: pointer;
 }
 
 #mark-all-read:hover {
-    color: #344b24;
+    color: #1E3A8A;
     text-decoration: underline;
 }
 

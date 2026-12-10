@@ -651,11 +651,11 @@ const Reports = {
       : `easybill-sales-report-${this.periodType}-${this.getPeriodValue()}.xls`;
     const html = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"><style>
       body{font-family:Calibri,Arial,sans-serif;color:#1f2937}table{border-collapse:collapse;margin-bottom:22px;width:100%}
-      td,th{border:1px solid #D6DECB;padding:8px 10px}th{background:#687C3E;color:#fff;font-weight:bold;text-align:left}
-      .title{background:#3F542B;color:#fff;font-size:20px;font-weight:bold;padding:14px}
-      .subtitle{background:#EDF2E6;color:#3F542B;font-weight:bold;padding:9px}
+      td,th{border:1px solid #D6DFED;padding:8px 10px}th{background:#165DFF;color:#fff;font-weight:bold;text-align:left}
+      .title{background:#0B1220;color:#fff;font-size:20px;font-weight:bold;padding:14px}
+      .subtitle{background:#F0F4FA;color:#0B1220;font-weight:bold;padding:9px}
       .metric{background:#f0fdfa;font-weight:bold}.number{text-align:right;mso-number-format:"\\#\\,\\#\\#0\\.00"}
-      .total{background:#e2e8f0;font-weight:bold}.profit{color:#047857;font-weight:bold}.loss{color:#b91c1c;font-weight:bold}
+      .total{background:#e2e8f0;font-weight:bold}.profit{color:#1248C5;font-weight:bold}.loss{color:#b91c1c;font-weight:bold}
       </style></head><body><table>
       <tr><td colspan="4" class="title">EASYBILL | SALES &amp; PROFIT REPORT</td></tr>
       <tr><td class="metric">Reporting period</td><td colspan="3">${escape(label)}</td></tr>
@@ -695,7 +695,7 @@ const Reports = {
   },
 
   renderCharts(invoices, products, revenue, cogs, expenses, netProfit, returns = [], allInvoices = invoices, expenseRows = []) {
-    const palette = ['#687C3E', '#4f8dba', '#e5a33d', '#8b6bc1', '#d36a6a', '#3caaa0', '#718096', '#d17c4b'];
+    const palette = ['#165DFF', '#4f8dba', '#e5a33d', '#8b6bc1', '#d36a6a', '#3caaa0', '#718096', '#d17c4b'];
     const textColor = getComputedStyle(document.documentElement).getPropertyValue('--text-secondary').trim() || '#64748b';
     const primaryText = getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim() || '#111827';
     const gridColor = getComputedStyle(document.documentElement).getPropertyValue('--border').trim() || '#e2e8f0';
@@ -713,7 +713,7 @@ const Reports = {
       return fmt(n / 1e3, 'K');
     };
     const withOpacity = (hex, alpha) => {
-      if (!hex || !hex.startsWith('#')) return hex || 'rgba(104, 124, 62, 0.18)';
+      if (!hex || !hex.startsWith('#')) return hex || 'rgba(22, 93, 255, 0.18)';
       const full = hex.length === 4 ? hex.split('').map((ch, idx) => idx === 0 || idx === 1 || idx === 2 ? ch + ch : ch).join('') : hex;
       const value = full.replace('#', '');
       const bigint = parseInt(value, 16);
@@ -829,7 +829,7 @@ const Reports = {
       data: {
         labels: financialTrend.labels,
         datasets: [
-          { type: 'line', label: 'Revenue', data: financialChartData.revenue, borderColor: '#3F542B', backgroundColor: withOpacity('#3F542B', 0.14), fill: true, tension: 0.25, pointRadius: 2.5, pointBackgroundColor: '#3F542B', borderWidth: 2.5 },
+          { type: 'line', label: 'Revenue', data: financialChartData.revenue, borderColor: '#165DFF', backgroundColor: withOpacity('#165DFF', 0.14), fill: true, tension: 0.25, pointRadius: 2.5, pointBackgroundColor: '#165DFF', borderWidth: 2.5 },
           { type: 'line', label: 'COGS', data: financialChartData.cogs, borderColor: '#ed7052', backgroundColor: '#ed7052', tension: 0.25, pointRadius: 2, pointBackgroundColor: '#ed7052', borderWidth: 2 },
           { type: 'bar', label: 'Net profit', data: financialChartData.profit, backgroundColor: withOpacity('#2da394', 0.88), borderColor: '#2da394', borderWidth: 1, borderRadius: 5, barThickness: 15, maxBarThickness: 19 }
         ]
@@ -893,7 +893,7 @@ const Reports = {
           labels: paymentData.map(method => method.name),
           datasets: [{
             data: paymentData.map(method => method.amount),
-            backgroundColor: paymentData.map(method => ({ cash: '#3F542B', upi: '#ed7052', card: '#e9aa38', bank_transfer: '#2da394', store_credit: '#8A9E5F', other: '#8b9a82', unallocated: '#a4ad9a' }[method.key] || '#8b9a82')),
+            backgroundColor: paymentData.map(method => ({ cash: '#165DFF', upi: '#ed7052', card: '#e9aa38', bank_transfer: '#2da394', store_credit: '#7DA4FF', other: '#8394AE', unallocated: '#A4AFC0' }[method.key] || '#8394AE')),
             borderColor: chartBg,
             borderWidth: 4,
             hoverOffset: 12
@@ -948,7 +948,7 @@ const Reports = {
           datasets: [{
             label: 'Expenses',
             data: expenseCategories.map(([, amount]) => amount),
-            backgroundColor: expenseCategories.map((_, index) => ['#3F542B', '#2da394', '#e9aa38', '#ed7052'][index % 4]),
+            backgroundColor: expenseCategories.map((_, index) => ['#165DFF', '#2da394', '#e9aa38', '#ed7052'][index % 4]),
             borderRadius: 8,
             borderSkipped: false,
             barThickness: 14,
@@ -1013,8 +1013,8 @@ const Reports = {
           datasets: [{
             label: 'Amount',
             data: flowRanges,
-            backgroundColor: ['#3F542B', '#ed7052', '#8A9E5F', '#e9aa38', '#2da394'],
-            borderColor: ['#3F542B', '#ed7052', '#8A9E5F', '#e9aa38', '#2da394'],
+            backgroundColor: ['#165DFF', '#ed7052', '#7DA4FF', '#e9aa38', '#2da394'],
+            borderColor: ['#165DFF', '#ed7052', '#7DA4FF', '#e9aa38', '#2da394'],
             borderWidth: 1,
             borderRadius: 8,
             borderSkipped: false,
@@ -1062,8 +1062,8 @@ const Reports = {
           datasets: [{
             label: 'Sales',
             data: topProducts.map(product => product.revenue),
-            backgroundColor: topProducts.map(() => withOpacity('#687C3E', 0.94)),
-            borderColor: topProducts.map(() => '#3F542B'),
+            backgroundColor: topProducts.map(() => withOpacity('#165DFF', 0.94)),
+            borderColor: topProducts.map(() => '#165DFF'),
             borderWidth: 1,
             borderRadius: 10,
             borderSkipped: false,
@@ -1114,7 +1114,7 @@ const Reports = {
         data: {
           labels: categorySales.map(group => group.name),
           datasets: [
-            { label: 'Sales volume', data: categorySales.map(group => group.sales), backgroundColor: withOpacity('#3F542B', 0.94), borderColor: '#3F542B', borderRadius: 5, borderSkipped: false },
+            { label: 'Sales volume', data: categorySales.map(group => group.sales), backgroundColor: withOpacity('#165DFF', 0.94), borderColor: '#165DFF', borderRadius: 5, borderSkipped: false },
             { label: 'Sales profit', data: categorySales.map(group => group.profitComplete ? group.profit : null), backgroundColor: withOpacity('#2da394', 0.92), borderColor: '#2da394', borderRadius: 5, borderSkipped: false }
           ]
         },
@@ -1153,7 +1153,7 @@ const Reports = {
           ctx.textAlign = 'right';
           meta.data.forEach((bar, index) => {
             const status = stockLevelData[index].status;
-            ctx.fillStyle = status === 'critical' ? '#b42318' : status === 'low' ? '#bf573e' : '#3F542B';
+            ctx.fillStyle = status === 'critical' ? '#b42318' : status === 'low' ? '#bf573e' : '#165DFF';
             ctx.fillText(status === 'critical' ? 'Critical' : status === 'low' ? 'Low stock' : 'Healthy', chart.chartArea.right - 4, bar.y + 4);
           });
           ctx.restore();
@@ -1167,8 +1167,8 @@ const Reports = {
             {
               label: 'Current stock',
               data: stockLevelData.map(item => item.displayStock),
-              backgroundColor: '#3F542B',
-              borderColor: '#3F542B',
+              backgroundColor: '#165DFF',
+              borderColor: '#165DFF',
               borderWidth: 1,
               borderRadius: 7,
               borderSkipped: false
@@ -1432,8 +1432,8 @@ const Reports = {
           <tbody>
             ${sorted.map((p, index) => `
               <tr>
-                <td><strong style="display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:8px;background:${index === 0 ? '#e9aa38' : 'var(--border)'};color:#263126;">${index + 1}</strong></td>
-                <td><strong style="color: var(--text-primary);">${Utils.escapeHtml(p.name)}</strong><div style="height:6px;background:#EDF2E6;border-radius:6px;margin-top:5px;overflow:hidden;"><div style="width:${p.revenue / maxRevenue * 100}%;height:100%;background:linear-gradient(90deg,#3F542B,#A7B58A);border-radius:6px;"></div></div></td>
+                <td><strong style="display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:8px;background:${index === 0 ? '#e9aa38' : 'var(--border)'};color:#101828;">${index + 1}</strong></td>
+                <td><strong style="color: var(--text-primary);">${Utils.escapeHtml(p.name)}</strong><div style="height:6px;background:#F0F4FA;border-radius:6px;margin-top:5px;overflow:hidden;"><div style="width:${p.revenue / maxRevenue * 100}%;height:100%;background:linear-gradient(90deg,#0B1220,#A8C4FF);border-radius:6px;"></div></div></td>
                 <td>${p.qty} pcs</td>
                 <td><strong style="color: var(--accent);">${Utils.formatCurrency(p.revenue)}</strong></td>
               </tr>
