@@ -4433,3 +4433,175 @@ body.pos-fullscreen .main-content::after { left: 0; }
   #ebs-card .card-body > div:last-child .btn { flex: 1 1 100%; }   /* stack Save / Reset on the narrowest phones */
   .eb-preview-modal .modal-footer .btn { font-size: 12.5px; padding-left: 6px; padding-right: 6px; gap: 4px; }
 }
+
+/* EasyBILL: compact active-sale layout (customer strip + two visible product rows).
+   Scoped to #pos-active-sale. Open bills, other pages and theme tokens are unchanged. */
+#pos-active-sale .pos-catalog-panel {
+  container: eb-pos-catalog / inline-size;
+}
+#pos-active-sale .pos-customer-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 12px;
+  margin: 10px 0 12px;
+}
+#pos-active-sale .pos-customer-header { padding: 0; }
+#pos-active-sale .pos-customer-header .pos-eyebrow { margin-bottom: 2px; }
+#pos-active-sale .pos-customer-header h3 { line-height: 1.35; }
+#pos-active-sale .pos-bill-details.compact {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) auto auto;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  padding: 0;
+}
+#pos-active-sale .pos-customer-field { min-width: 0; }
+#pos-active-sale .pos-customer-field .form-label { margin: 0 0 3px; }
+#pos-active-sale .pos-customer-field .form-control {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 10px;
+}
+#pos-active-sale .pos-customer-actions {
+  display: flex;
+  gap: 6px;
+  align-self: end;
+}
+#pos-active-sale .pos-customer-actions .btn {
+  min-height: 34px;
+  padding: 6px 9px;
+  white-space: nowrap;
+}
+#pos-active-sale .pos-meta-grid {
+  grid-template-columns: auto auto;
+  gap: 12px;
+  margin: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+#pos-active-sale .pos-meta-grid strong { white-space: nowrap; }
+#pos-active-sale #pos-loyalty-redemption { grid-column: 1 / -1; min-width: 0; }
+#pos-active-sale #pos-loyalty-redemption:empty { display: none; }
+#pos-active-sale .pos-loyalty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  padding: 6px 8px;
+}
+#pos-active-sale .pos-loyalty .form-label { margin: 0; }
+#pos-active-sale .pos-loyalty .form-control { width: 96px; min-height: 30px; padding: 4px 8px; }
+#pos-active-sale .pos-loyalty small { font-size: 10px; }
+#pos-active-sale .pos-product-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: 10px;
+  padding: 3px 5px 3px 3px;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+}
+#pos-active-sale .pos-product-grid:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#pos-active-sale .pos-product-tile {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#pos-active-sale .pos-product-image {
+  flex: 1 1 0;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+#pos-active-sale .pos-product-info {
+  flex: 0 0 auto;
+  min-width: 0;
+  gap: 1px;
+  padding: 7px 9px;
+  line-height: 1.35;
+}
+#pos-active-sale .pos-product-info strong,
+#pos-active-sale .pos-product-meta { font-size: 11px; }
+#pos-active-sale .pos-product-price { font-size: 13px; }
+#pos-active-sale .pos-empty-catalog {
+  grid-column: 1 / -1;
+  min-height: 0;
+}
+@media (min-width: 1024px) {
+  body.pos-fullscreen #pos-active-sale {
+    min-height: 0;
+    height: max(520px, calc(100dvh - 32px));
+  }
+  body.pos-fullscreen #pos-active-sale .pos-catalog-panel {
+    height: 100%;
+    min-height: 0;
+  }
+  body.pos-fullscreen #pos-active-sale .pos-catalog-panel > :not(.pos-product-grid) {
+    flex-shrink: 0;
+  }
+  body.pos-fullscreen #pos-active-sale .pos-product-grid {
+    flex: 1 1 0;
+    min-height: 256px;
+    grid-auto-rows: max(120px, calc((100% - 10px) / 2));
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  body.pos-fullscreen #pos-active-sale .pos-product-grid:has(.pos-empty-catalog) {
+    grid-auto-rows: 1fr;
+  }
+}
+/* Non-fullscreen / smaller devices retain a natural page height. */
+@media (max-width: 1023px) {
+  #pos-active-sale .pos-product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 155px;
+    overflow: visible;
+  }
+}
+@media (min-width: 1024px) {
+  body:not(.pos-fullscreen) #pos-active-sale .pos-product-grid {
+    grid-auto-rows: 170px;
+    max-height: 356px;
+  }
+}
+@container eb-pos-catalog (max-width: 920px) {
+  #pos-active-sale .pos-customer-card { grid-template-columns: minmax(0, 1fr); }
+  #pos-active-sale .pos-customer-header > div {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+}
+@container eb-pos-catalog (max-width: 610px) {
+  #pos-active-sale .pos-bill-details.compact {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #pos-active-sale .pos-meta-grid {
+    grid-column: 1 / -1;
+    justify-content: start;
+    padding: 0;
+    border-left: 0;
+  }
+}
+@container eb-pos-catalog (max-width: 420px) {
+  #pos-active-sale .pos-bill-details.compact { grid-template-columns: minmax(0, 1fr); }
+  #pos-active-sale .pos-customer-actions { flex-wrap: wrap; }
+  #pos-active-sale .pos-customer-actions .btn { flex: 1 1 auto !important; }
+  #pos-active-sale .pos-customer-field .form-control { font-size: 14px; }
+}
+/* Keep catalog visible when the window is very short or loyalty expands. */
+@media (min-width: 1024px) and (max-height: 720px) {
+  body.pos-fullscreen #pos-active-sale { height: auto; }
+  body.pos-fullscreen #pos-active-sale .pos-catalog-panel { height: auto; }
+  body.pos-fullscreen #pos-active-sale .pos-product-grid {
+    flex: 0 0 auto;
+    height: 256px;
+  }
+}

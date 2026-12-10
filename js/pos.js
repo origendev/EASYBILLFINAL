@@ -417,14 +417,15 @@ const POS = {
               </div>
             </div>
             <div class="pos-bill-details compact">
+              <div class="pos-customer-field">
               <label class="form-label" for="pos-customer">Customer <span class="pos-optional">Optional</span></label>
               <select class="form-control" id="pos-customer" onchange="POS.setCustomer(this.value)">
                 <option value="" ${!this.customerId ? 'selected' : ''}>Walk-in customer</option>
                 ${customers.map(customer => `<option value="${Utils.escapeHtml(customer.id)}" ${this.customerId === customer.id ? 'selected' : ''}>${Utils.escapeHtml(customer.name)}${customer.phone ? ` · ${Utils.escapeHtml(customer.phone)}` : ''}</option>`).join('')}
               </select>
-              <div id="pos-loyalty-redemption"></div>
+              </div>
 
-              <div style="display: flex; gap: 8px; margin-top: 8px;">
+              <div class="pos-customer-actions">
                 <button type="button" class="btn btn-secondary btn-sm" style="flex: 1; font-size: 11px;" onclick="Customers.openModal()" title="Add New Customer">
                   <i data-lucide="user-plus"></i> + Customer
                 </button>
@@ -437,6 +438,7 @@ const POS = {
                 <div><span>Invoice no.</span><strong>Generated at checkout</strong></div>
                 <div><span>Date</span><strong>${Utils.formatDate(Utils.today())}</strong></div>
               </div>
+              <div id="pos-loyalty-redemption"></div>
             </div>
           </div>
 
@@ -460,7 +462,7 @@ const POS = {
             <span id="pos-product-count">${products.length} ${products.length === 1 ? 'product' : 'products'}</span>
           </div>
 
-          <div class="pos-product-grid" id="pos-product-grid">
+          <div class="pos-product-grid" id="pos-product-grid" role="region" aria-label="Product catalog results" tabindex="0">
             ${this.renderProducts(products)}
           </div>
         </section>
@@ -548,6 +550,7 @@ const POS = {
     const count = document.getElementById('pos-product-count');
     if (grid) {
       grid.innerHTML = this.renderProducts(products);
+      grid.scrollTop = 0;
       Icons.renderAll();
     }
     if (count) count.textContent = `${products.length} ${products.length === 1 ? 'product' : 'products'}`;
