@@ -341,6 +341,69 @@ const POS = {
     return true;
   },
 
+  // Read-only snapshot of the same recorded business data used by Sales Reports.
+  // Offline-pending, cancelled and unpaid invoices are never included in confirmed totals.
+  getOverviewSummary() {
+    const all = Storage.getAll('invoices');
+    const day = this.businessDateLocal();
+    const seen = new Set();
+    const completed = all.filter(invoice => {
+      if (!['paid', 'complete'].includes(String(invoice.status || '').toLowerCase())) return false;
+      const id = invoice.id && String(invoice.id);
+      if (id && seen.has(id)) return false;
+      if (id) seen.add(id);
+      return true;
+    });
+    const dateOf = invoice => {
+      const source = invoice.invoiceDate || invoice.createdAt || invoice.date;
+      if (!source) return '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(source))) return String(source);
+      const date = new Date(source);
+      if (Number.isNaN(date.getTime())) return '';
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    };
+    const today = completed.filter(invoice => dateOf(invoice) === day);
+    const pending = all.filter(invoice => String(invoice.status || '').toLowerCase() === 'offline-pending' && dateOf(invoice) === day).length;
+    let items = 0;
+    let itemsKnown = true;
+    for (const invoice of today) {
+      if (!Array.isArray(invoice.items) || !invoice.items.length) { itemsKnown = false; continue; }
+      for (const item of invoice.items) {
+        const qty = Number(item.quantity);
+        if (item.quantity == null || item.quantity === '' || !Number.isFinite(qty) || qty < 0) itemsKnown = false;
+        else items += qty;
+      }
+    }
+    let sales = null;
+    if (typeof Reports !== 'undefined') {
+      const refunds = Reports.getRefundedReturns(Storage.getAll('returns')).filter(row => Reports.getReturnDate(row) === day);
+      const revenue = Reports.getRevenueSummary(today);
+      const refund = Reports.getRefundSummary(refunds, completed);
+      if (revenue.complete && refund.complete) sales = Math.round((revenue.total - refund.netAmount) * 100) / 100;
+    }
+    return { sales, bills: today.length, items: itemsKnown ? items : null, pending };
+  },
+
+  overviewSummaryValues() {
+    const summary = this.getOverviewSummary();
+    return {
+      sales: summary.sales === null ? 'Unavailable' : Utils.formatCurrency(summary.sales),
+      bills: summary.bills.toLocaleString('en-IN'),
+      items: summary.items === null ? 'Unavailable' : summary.items.toLocaleString('en-IN', { maximumFractionDigits: 3 }),
+      pending: summary.pending ? `${summary.pending} sale(s) awaiting sync · excluded from totals` : 'Based on recorded sales available on this device.'
+    };
+  },
+
+  refreshOverviewSummary() {
+    if (!this.showBillOverview || typeof App === 'undefined' || App.currentView !== 'pos') return;
+    if (!document.getElementById('pos-summary-sales')) return;
+    const values = this.overviewSummaryValues();
+    for (const [key, value] of Object.entries(values)) {
+      const element = document.getElementById(`pos-summary-${key}`);
+      if (element) element.textContent = value;
+    }
+  },
+
   render() {
     this.restoreBills();
     this.ensureBillSessions();
@@ -352,13 +415,18 @@ const POS = {
     const now = new Date();
 
     if (this.showBillOverview) {
+      const summary = this.overviewSummaryValues();
       content.innerHTML = `
-        <section class="pos-bill-overview animate-fade-in" aria-labelledby="pos-bills-heading">
+        <section class="pos-bill-overview pos-bill-overview-split animate-fade-in" aria-labelledby="pos-bills-heading">
+          <div class="pos-overview-main">
           <header class="pos-bill-overview-header">
-            <div>
+            <div class="pos-overview-heading">
+              <span class="pos-overview-heading-icon"><i data-lucide="scan-line"></i></span>
+              <div>
               <div class="pos-eyebrow">Sales terminal</div>
               <h2 id="pos-bills-heading">Open bills</h2>
               <p>Select a bill to open its checkout and sales terminal.</p>
+              </div>
             </div>
             <div class="pos-bill-overview-actions">
               <span class="pos-bill-limit" id="pos-open-bill-count">${this.billSessions.length} open ${this.billSessions.length === 1 ? 'bill' : 'bills'}</span>
@@ -388,6 +456,24 @@ const POS = {
               <span>Start another sale</span>
             </button>
           </div>
+          </div>
+          <aside class="pos-overview-summary" aria-labelledby="pos-summary-heading">
+            <div class="pos-overview-summary-heading">
+              <span class="pos-overview-summary-icon"><i data-lucide="bar-chart-3"></i></span>
+              <div><h3 id="pos-summary-heading">Today's Summary</h3><p>Recorded business activity</p></div>
+            </div>
+            <dl class="pos-overview-metrics" aria-live="polite">
+              <div><dt><i data-lucide="indian-rupee"></i> Sales today <small>Net of GST &amp; refunds</small></dt><dd id="pos-summary-sales">${summary.sales}</dd></div>
+              <div><dt><i data-lucide="receipt-text"></i> Completed bills</dt><dd id="pos-summary-bills">${summary.bills}</dd></div>
+              <div><dt><i data-lucide="package"></i> Items sold <small>Before returns</small></dt><dd id="pos-summary-items">${summary.items}</dd></div>
+            </dl>
+            <p class="pos-overview-data-note" id="pos-summary-pending" role="status">${summary.pending}</p>
+            <div class="pos-overview-shortcuts">
+              <h3>POS shortcuts</h3>
+              <button type="button" class="pos-overview-shortcut" onclick="POS.addBill()"><i data-lucide="plus"></i><span>New bill</span><kbd>F2</kbd></button>
+              <button type="button" class="pos-overview-shortcut" onclick="POS.exit()"><i data-lucide="log-out"></i><span>Exit POS</span><kbd>Esc</kbd></button>
+            </div>
+          </aside>
         </section>`;
       Icons.renderAll();
       return;
@@ -726,6 +812,7 @@ const POS = {
   },
 
   refreshCatalog() {
+    if (this.showBillOverview) { this.refreshOverviewSummary(); return; }
     const grid = document.getElementById('pos-product-grid');
     if (grid) {
       grid.innerHTML = this.renderProducts(this.getFilteredProducts());
@@ -1083,6 +1170,16 @@ document.addEventListener('keydown', (e) => {
     return;
   }
 
+  // Overview shortcuts never submit or clear a bill that is not open on screen.
+  if (POS.showBillOverview) {
+    if (e.key === 'F2') {
+      if (e.repeat || document.querySelector('.modal-overlay.active') || (App.isUserBusy && App.isUserBusy())) return;
+      e.preventDefault();
+      POS.addBill();
+    }
+    return;
+  }
+
   if (e.key === 'F2') {
     e.preventDefault();
     const barcodeInput = document.getElementById('pos-barcode-input');
@@ -1103,3 +1200,10 @@ document.addEventListener('keydown', (e) => {
     }
   }
 });
+
+// Refresh just the summary, never the open bill cards or the active cart, after a cache update.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('easybill:invoices-changed', () => {
+    Promise.resolve().then(() => POS.refreshOverviewSummary());
+  });
+}
